@@ -4,10 +4,23 @@
 
 # City Zoom
 
-Compare two locations with synchronized zoom controls.
+Compare two locations side by side with synchronized zoom levels. Annotate the maps to highlight interesting comparisons. Share a link to save or send your view.
 
-Here are some examples:
+> [cityzoom.link](https://cityzoom.link/?zoom=18&lat1=42.96445&lon1=-85.66956&lat2=42.96903&lon2=-85.67162#AACAPwAAoEAAAMBAjNsrQgpXq8JX2ytC1larwqbbK0KuVqvC2tsrQuNWq8KM2ytCClerwkLgK0L2V6vCQuArQqhXq8Kq4CtCqFerwqrgK0IQWKvCQuArQhBYq8JC4CtC9lerwg)
 
-- [Michigan's Adventure vs. Cedar Point](https://cityzoom.jacebrowning.info/?zoom=15&lat1=43.34416&lon1=-86.27578&lat2=41.48401&lon2=-82.68548)
-- [Chicago Loop vs. Detroit People Mover](https://cityzoom.jacebrowning.info/?zoom=15&lat1=41.88093&lon1=-87.62925&lat2=42.33036&lon2=-83.04713)
-- [Rotunda vs. Grand Rapids](https://cityzoom.jacebrowning.info/?zoom=14&lat1=26.89245&lon1=-82.27547&lat2=42.96385&lon2=-85.67030)
+## Features
+
+- **Synchronized zoom** across two maps
+- **Search** for specific places on either map
+- **Use current location** to reposition a map
+- **Draw** boundary shape annotations on maps
+- **Copy URL** to share your exact view and annotations
+- **Randomize** to load a different example comparison
+
+## Development
+
+The app is static, but a recent version of Node.js (with `npx`) is used for local development.
+
+- `make run` — starts live-reload server: http://localhost:8080
+- `make dev` — runs the formatter + tests on file changes
+- `make all` — runs all of the pre-commit actions

@@ -1,9 +1,15 @@
 {
   "cSpell.words": [
+    "Favicons",
     "geosearch",
+    "linecap",
+    "linejoin",
     "moveend",
+    "nodemon",
+    "onclick",
     "showlocation",
     "stylesheet",
+    "VIEWPORTS",
     "zoomend"
   ],
   "djlint.showInstallError": false
