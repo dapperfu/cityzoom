@@ -141,7 +141,7 @@ impl eframe::App for App {
                 ui.heading("City Zoom");
                 ui.label("Compare locations with synchronized zoom levels.");
                 if ui.button("Randomize").clicked() {
-                    let (next, name) = randomize(&self.view, rand_u64());
+                    let (next, name) = randomize(&self.view, "Michigan", rand_u64());
                     self.view.zoom = next.zoom;
                     for i in 0..4 {
                         self.view.panes[i].center = next.panes[i].center;

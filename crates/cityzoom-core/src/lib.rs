@@ -143,21 +143,78 @@ pub struct Example {
     pub lon2: f64,
 }
 
-/// Built-in example comparisons.
-pub fn examples() -> Vec<Example> {
+/// One stadium in a place pool. The map centers on this point.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+struct Place {
+    name: String,
+    lat: f64,
+    lon: f64,
+}
+
+/// A named set of comparisons the randomize button can draw from.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+enum RandomPool {
+    Pairs {
+        name: String,
+        items: Vec<Example>,
+    },
+    Places {
+        name: String,
+        zoom: u8,
+        items: Vec<Place>,
+    },
+}
+
+fn pools() -> Vec<RandomPool> {
     serde_json::from_str(include_str!("../examples.json")).expect("examples.json")
 }
 
-/// Apply one example to panes 1–2. In four-pane mode a second example fills panes 3–4.
-///
-/// `pick` selects among examples whose first latitude differs from the current pane 1
-/// (five decimal places). Returns the toast text.
-pub fn randomize(view: &View, pick: u64) -> (View, String) {
-    let all = examples();
+fn pool_name(pool: &RandomPool) -> &str {
+    match pool {
+        RandomPool::Pairs { name, .. } | RandomPool::Places { name, .. } => name,
+    }
+}
+
+/// Built-in example comparisons. These are the Michigan pairs.
+pub fn examples() -> Vec<Example> {
+    pools()
+        .into_iter()
+        .find_map(|pool| match pool {
+            RandomPool::Pairs { name, items } if name == "Michigan" => Some(items),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+/// Names of the randomize pools, in file order.
+pub fn random_pool_names() -> Vec<String> {
+    pools().iter().map(pool_name).map(str::to_string).collect()
+}
+
+/// Purpose: Apply one named randomize pool to the open panes.
+/// Rationale: Michigan keeps the existing place pairs, and Big Ten samples distinct football stadiums for however many panes are visible.
+/// Assumptions: Pool names come from examples.json. An unknown name uses the Michigan pool.
+/// Constraints: Only zoom and pane centers change. Annotations stay on the cloned view. A place pool uses a lexicographic combination of `pick`, skipping a school whose latitude matches pane 1 at five decimal places when enough schools remain.
+/// Reference: plans/20261211_224638_randomize-pool-dropdown.md
+pub fn randomize(view: &View, pool: &str, pick: u64) -> (View, String) {
+    let all = pools();
+    let selected = all
+        .iter()
+        .find(|item| pool_name(item) == pool)
+        .or_else(|| all.iter().find(|item| pool_name(item) == "Michigan"));
+    match selected {
+        Some(RandomPool::Pairs { items, .. }) => randomize_pairs(view, items, pick),
+        Some(RandomPool::Places { zoom, items, .. }) => randomize_places(view, *zoom, items, pick),
+        None => (view.clone(), String::new()),
+    }
+}
+
+fn randomize_pairs(view: &View, all: &[Example], pick: u64) -> (View, String) {
     let current = round_digits(view.panes[0].center.lat, COORD_QUERY_DIGITS);
     let others: Vec<&Example> = all
         .iter()
-        .filter(|e| round_digits(e.lat1, COORD_QUERY_DIGITS) != current)
+        .filter(|example| round_digits(example.lat1, COORD_QUERY_DIGITS) != current)
         .collect();
     let pool: Vec<&Example> = if others.is_empty() {
         all.iter().collect()
@@ -192,6 +249,73 @@ pub fn randomize(view: &View, pick: u64) -> (View, String) {
     } else {
         (next, first.name.clone())
     }
+}
+
+fn randomize_places(view: &View, zoom: u8, places: &[Place], pick: u64) -> (View, String) {
+    let n = view.count.get().min(places.len());
+    if n == 0 {
+        return (view.clone(), String::new());
+    }
+    let current = round_digits(view.panes[0].center.lat, COORD_QUERY_DIGITS);
+    let filtered: Vec<usize> = places
+        .iter()
+        .enumerate()
+        .filter(|(_, place)| round_digits(place.lat, COORD_QUERY_DIGITS) != current)
+        .map(|(index, _)| index)
+        .collect();
+    let indexes = if filtered.len() >= n {
+        filtered
+    } else {
+        (0..places.len()).collect()
+    };
+    let chosen = combination_at(indexes.len(), n, pick);
+    let mut next = view.clone();
+    next.zoom = zoom;
+    let mut names = Vec::with_capacity(n);
+    for (slot, offset) in chosen.iter().enumerate() {
+        let place = &places[indexes[*offset]];
+        next.panes[slot].center = LatLon {
+            lat: place.lat,
+            lon: place.lon,
+        };
+        names.push(place.name.as_str());
+    }
+    (next, names.join(" vs. "))
+}
+
+/// Lexicographic combination of `k` indexes from `0..n`, selected by `pick`.
+fn combination_at(n: usize, k: usize, pick: u64) -> Vec<usize> {
+    let total = binom(n, k);
+    if total == 0 {
+        return Vec::new();
+    }
+    let mut index = pick % total;
+    let mut out = Vec::with_capacity(k);
+    let mut start = 0usize;
+    let mut left = k;
+    while left > 0 {
+        let ways = binom(n - start - 1, left - 1);
+        if index < ways {
+            out.push(start);
+            left -= 1;
+        } else {
+            index -= ways;
+        }
+        start += 1;
+    }
+    out
+}
+
+fn binom(n: usize, k: usize) -> u64 {
+    if k > n {
+        return 0;
+    }
+    let k = k.min(n - k);
+    let mut c = 1u64;
+    for i in 0..k {
+        c = c * (n - i) as u64 / (i as u64 + 1);
+    }
+    c
 }
 
 /// Web Mercator world pixel of `ll` at integer `zoom`.
@@ -807,6 +931,10 @@ fn b64_val(b: u8) -> Option<u8> {
 mod tests {
     use super::*;
 
+    fn near(actual: f64, expected: f64) -> bool {
+        (actual - expected).abs() < 1e-6
+    }
+
     #[test]
     fn default_is_two_panes() {
         let v = default_view();
@@ -888,9 +1016,101 @@ mod tests {
     #[test]
     fn randomize_skips_current() {
         let v = default_view();
-        let (next, name) = randomize(&v, 0);
-        assert!(!name.is_empty());
+        let (next, name) = randomize(&v, "Michigan", 0);
+        assert_eq!(name, "Disneyland vs. Disney World");
         assert_ne!(next.panes[0].center.lat, v.panes[0].center.lat);
+    }
+
+    #[test]
+    fn unknown_pool_uses_michigan() {
+        let v = default_view();
+        let (known, known_name) = randomize(&v, "Michigan", 3);
+        let (unknown, unknown_name) = randomize(&v, "not-a-pool", 3);
+        assert_eq!(known_name, unknown_name);
+        assert_eq!(known.panes[0].center, unknown.panes[0].center);
+        assert_eq!(known.panes[1].center, unknown.panes[1].center);
+    }
+
+    #[test]
+    fn pool_names_list_michigan_then_big_ten() {
+        assert_eq!(
+            random_pool_names(),
+            vec!["Michigan".to_string(), "Big Ten".to_string()]
+        );
+    }
+
+    #[test]
+    fn big_ten_two_panes_centers_two_stadiums() {
+        let v = default_view();
+        let (next, name) = randomize(&v, "Big Ten", 0);
+        assert_eq!(next.zoom, 16);
+        assert_eq!(name, "Illinois vs. Indiana");
+        assert!(near(next.panes[0].center.lat, 40.09931));
+        assert!(near(next.panes[0].center.lon, -88.23599));
+        assert!(near(next.panes[1].center.lat, 39.18091));
+        assert!(near(next.panes[1].center.lon, -86.52557));
+        assert_eq!(next.panes[2].center, v.panes[2].center);
+        assert_eq!(next.panes[3].center, v.panes[3].center);
+        assert!(next.panes[0].annotations.segments.is_empty());
+    }
+
+    #[test]
+    fn big_ten_four_panes_centers_four_stadiums() {
+        let mut v = default_view();
+        v.count = PaneCount::Four;
+        let (next, name) = randomize(&v, "Big Ten", 0);
+        assert_eq!(name, "Illinois vs. Indiana vs. Iowa vs. Michigan");
+        let lats = [
+            next.panes[0].center.lat,
+            next.panes[1].center.lat,
+            next.panes[2].center.lat,
+            next.panes[3].center.lat,
+        ];
+        assert!(near(lats[0], 40.09931));
+        assert!(near(lats[1], 39.18091));
+        assert!(near(lats[2], 41.65839));
+        assert!(near(lats[3], 42.26587));
+        assert_eq!(next.zoom, 16);
+    }
+
+    #[test]
+    fn big_ten_skips_stadium_already_on_pane_one() {
+        let mut v = default_view();
+        v.panes[0].center.lat = 40.09931;
+        v.panes[0].center.lon = -88.23599;
+        let (next, name) = randomize(&v, "Big Ten", 0);
+        assert_eq!(name, "Indiana vs. Iowa");
+        assert!(near(next.panes[0].center.lat, 39.18091));
+        assert!(near(next.panes[1].center.lat, 41.65839));
+    }
+
+    #[test]
+    fn big_ten_has_eleven_pre_nebraska_schools() {
+        let schools = [
+            "Illinois",
+            "Indiana",
+            "Iowa",
+            "Michigan",
+            "Michigan State",
+            "Minnesota",
+            "Northwestern",
+            "Ohio State",
+            "Penn State",
+            "Purdue",
+            "Wisconsin",
+        ];
+        let mut seen = Vec::new();
+        let v = default_view();
+        let total = binom(schools.len(), 2);
+        for pick in 0..total {
+            let (_, name) = randomize(&v, "Big Ten", pick);
+            for school in name.split(" vs. ") {
+                if !seen.contains(&school.to_string()) {
+                    seen.push(school.to_string());
+                }
+            }
+        }
+        assert_eq!(seen, schools);
     }
 
     #[test]

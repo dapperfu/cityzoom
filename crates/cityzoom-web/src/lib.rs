@@ -30,7 +30,7 @@ mod wasm_api {
     #[wasm_bindgen]
     pub fn randomize_view(view_json: &str, pick: u32) -> String {
         let view: View = serde_json::from_str(view_json).unwrap_or_else(|_| default_view());
-        let (next, name) = randomize(&view, u64::from(pick));
+        let (next, name) = randomize(&view, "Michigan", u64::from(pick));
         serde_json::json!({ "view": next, "name": name }).to_string()
     }
 }
