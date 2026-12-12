@@ -74,6 +74,73 @@ button {
   background: #111;
 }
 
+.search {
+  position: absolute;
+  top: 10px;
+  left: 52px;
+  right: 120px;
+  z-index: 500;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  background: white;
+  border-radius: 4px;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border: 0;
+  margin: 0;
+  padding: 0 8px;
+  background: white;
+  color: #222;
+  font: 14px Arial, sans-serif;
+  border-radius: 4px 0 0 4px;
+}
+
+.search-clear {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid #ddd;
+  border-radius: 0 4px 4px 0;
+  background: white;
+  color: #333;
+  font-size: 18px;
+  line-height: 30px;
+}
+
+.search-results {
+  position: absolute;
+  top: 32px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: white;
+  color: #222;
+  max-height: 180px;
+  overflow: auto;
+  border-radius: 4px;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+}
+
+.search-results li {
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.search-results li:hover {
+  background: #f2f2f2;
+}
+
 .tools {
   position: absolute;
   top: 10px;
