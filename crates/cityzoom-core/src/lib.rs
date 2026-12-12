@@ -1031,11 +1031,22 @@ mod tests {
         assert_eq!(known.panes[1].center, unknown.panes[1].center);
     }
 
+    /// Purpose: Keep the dropdown order equal to the pool file order.
+    /// Rationale: The page fills the select from this list, and Michigan has to stay first.
+    /// Assumptions: examples.json lists Michigan, Big Ten, NFL, MLB, then NBA.
+    /// Constraints: The names are the pool names, not the team labels.
+    /// Reference: plans/20261211_230452_league-stadium-pools.md
     #[test]
-    fn pool_names_list_michigan_then_big_ten() {
+    fn pool_names_list_michigan_big_ten_then_leagues() {
         assert_eq!(
             random_pool_names(),
-            vec!["Michigan".to_string(), "Big Ten".to_string()]
+            vec![
+                "Michigan".to_string(),
+                "Big Ten".to_string(),
+                "NFL".to_string(),
+                "MLB".to_string(),
+                "NBA".to_string()
+            ]
         );
     }
 
@@ -1111,6 +1122,237 @@ mod tests {
             }
         }
         assert_eq!(seen, schools);
+    }
+
+    fn league_labels(pool: &str, total_teams: usize) -> Vec<String> {
+        let mut seen = Vec::new();
+        let v = default_view();
+        let total = binom(total_teams, 2);
+        for pick in 0..total {
+            let (_, name) = randomize(&v, pool, pick);
+            for label in name.split(" vs. ") {
+                if !seen.contains(&label.to_string()) {
+                    seen.push(label.to_string());
+                }
+            }
+        }
+        seen
+    }
+
+    fn assert_labels(pool: &str, expected: &[&str]) {
+        let found = league_labels(pool, expected.len());
+        let wanted: Vec<String> = expected.iter().map(|label| (*label).to_string()).collect();
+        assert_eq!(found, wanted);
+    }
+
+    /// Purpose: Confirm each league pool is the December 2026 franchise list.
+    /// Rationale: Randomize walks lexicographic pairs, so every label appears in file order.
+    /// Assumptions: NFL has 32 rows and MLB and NBA have 30, stored alphabetically.
+    /// Constraints: The walk uses two-pane combinations only.
+    /// Reference: plans/20261211_230452_league-stadium-pools.md
+    #[test]
+    fn league_pairs_cover_every_franchise() {
+        let nfl = [
+            "Arizona Cardinals — State Farm Stadium",
+            "Atlanta Falcons — Mercedes-Benz Stadium",
+            "Baltimore Ravens — M&T Bank Stadium",
+            "Buffalo Bills — Highmark Stadium",
+            "Carolina Panthers — Bank of America Stadium",
+            "Chicago Bears — Soldier Field",
+            "Cincinnati Bengals — Paycor Stadium",
+            "Cleveland Browns — Huntington Bank Field",
+            "Dallas Cowboys — AT&T Stadium",
+            "Denver Broncos — Empower Field at Mile High",
+            "Detroit Lions — Ford Field",
+            "Green Bay Packers — Lambeau Field",
+            "Houston Texans — NRG Stadium",
+            "Indianapolis Colts — Lucas Oil Stadium",
+            "Jacksonville Jaguars — EverBank Stadium",
+            "Kansas City Chiefs — Arrowhead Stadium",
+            "Las Vegas Raiders — Allegiant Stadium",
+            "Los Angeles Chargers — SoFi Stadium",
+            "Los Angeles Rams — SoFi Stadium",
+            "Miami Dolphins — Hard Rock Stadium",
+            "Minnesota Vikings — U.S. Bank Stadium",
+            "New England Patriots — Gillette Stadium",
+            "New Orleans Saints — Caesars Superdome",
+            "New York Giants — MetLife Stadium",
+            "New York Jets — MetLife Stadium",
+            "Philadelphia Eagles — Lincoln Financial Field",
+            "Pittsburgh Steelers — Acrisure Stadium",
+            "San Francisco 49ers — Levi's Stadium",
+            "Seattle Seahawks — Lumen Field",
+            "Tampa Bay Buccaneers — Raymond James Stadium",
+            "Tennessee Titans — Nissan Stadium",
+            "Washington Commanders — Northwest Stadium",
+        ];
+        let mlb = [
+            "Arizona Diamondbacks — Chase Field",
+            "Athletics — Sutter Health Park",
+            "Atlanta Braves — Truist Park",
+            "Baltimore Orioles — Oriole Park at Camden Yards",
+            "Boston Red Sox — Fenway Park",
+            "Chicago Cubs — Wrigley Field",
+            "Chicago White Sox — Rate Field",
+            "Cincinnati Reds — Great American Ball Park",
+            "Cleveland Guardians — Progressive Field",
+            "Colorado Rockies — Coors Field",
+            "Detroit Tigers — Comerica Park",
+            "Houston Astros — Daikin Park",
+            "Kansas City Royals — Kauffman Stadium",
+            "Los Angeles Angels — Angel Stadium",
+            "Los Angeles Dodgers — Dodger Stadium",
+            "Miami Marlins — loanDepot park",
+            "Milwaukee Brewers — American Family Field",
+            "Minnesota Twins — Target Field",
+            "New York Mets — Citi Field",
+            "New York Yankees — Yankee Stadium",
+            "Philadelphia Phillies — Citizens Bank Park",
+            "Pittsburgh Pirates — PNC Park",
+            "San Diego Padres — Petco Park",
+            "San Francisco Giants — Oracle Park",
+            "Seattle Mariners — T-Mobile Park",
+            "St. Louis Cardinals — Busch Stadium",
+            "Tampa Bay Rays — Tropicana Field",
+            "Texas Rangers — Globe Life Field",
+            "Toronto Blue Jays — Rogers Centre",
+            "Washington Nationals — Nationals Park",
+        ];
+        let nba = [
+            "Atlanta Hawks — State Farm Arena",
+            "Boston Celtics — TD Garden",
+            "Brooklyn Nets — Barclays Center",
+            "Charlotte Hornets — Spectrum Center",
+            "Chicago Bulls — United Center",
+            "Cleveland Cavaliers — Rocket Arena",
+            "Dallas Mavericks — American Airlines Center",
+            "Denver Nuggets — Ball Arena",
+            "Detroit Pistons — Little Caesars Arena",
+            "Golden State Warriors — Chase Center",
+            "Houston Rockets — Toyota Center",
+            "Indiana Pacers — Gainbridge Fieldhouse",
+            "Los Angeles Clippers — Intuit Dome",
+            "Los Angeles Lakers — Crypto.com Arena",
+            "Memphis Grizzlies — FedExForum",
+            "Miami Heat — Kaseya Center",
+            "Milwaukee Bucks — Fiserv Forum",
+            "Minnesota Timberwolves — Target Center",
+            "New Orleans Pelicans — Smoothie King Center",
+            "New York Knicks — Madison Square Garden",
+            "Oklahoma City Thunder — Paycom Center",
+            "Orlando Magic — Kia Center",
+            "Philadelphia 76ers — Xfinity Mobile Arena",
+            "Phoenix Suns — Mortgage Matchup Center",
+            "Portland Trail Blazers — Moda Center",
+            "Sacramento Kings — Golden 1 Center",
+            "San Antonio Spurs — Frost Bank Center",
+            "Toronto Raptors — Scotiabank Arena",
+            "Utah Jazz — Delta Center",
+            "Washington Wizards — Capital One Arena",
+        ];
+        assert_labels("NFL", &nfl);
+        assert_labels("MLB", &mlb);
+        assert_labels("NBA", &nba);
+    }
+
+    /// Purpose: Check that pick 0 centers the first two alphabetical homes.
+    /// Rationale: The rows are stored alphabetically, so the first combination is stable.
+    /// Assumptions: Each league pool uses zoom 16 and leaves the hidden panes alone.
+    /// Constraints: This covers two-pane mode only.
+    /// Reference: plans/20261211_230452_league-stadium-pools.md
+    #[test]
+    fn league_two_panes_start_with_the_first_pair() {
+        let v = default_view();
+        let (nfl, nfl_name) = randomize(&v, "NFL", 0);
+        assert_eq!(nfl.zoom, 16);
+        assert_eq!(
+            nfl_name,
+            "Arizona Cardinals — State Farm Stadium vs. Atlanta Falcons — Mercedes-Benz Stadium"
+        );
+        assert!(near(nfl.panes[0].center.lat, 33.52800));
+        assert!(near(nfl.panes[0].center.lon, -112.26300));
+        assert!(near(nfl.panes[1].center.lat, 33.75556));
+        assert!(near(nfl.panes[1].center.lon, -84.40000));
+        assert_eq!(nfl.panes[2].center, v.panes[2].center);
+        assert_eq!(nfl.panes[3].center, v.panes[3].center);
+        let (_, mlb_name) = randomize(&v, "MLB", 0);
+        assert_eq!(
+            mlb_name,
+            "Arizona Diamondbacks — Chase Field vs. Athletics — Sutter Health Park"
+        );
+        let (nba, nba_name) = randomize(&v, "NBA", 0);
+        assert_eq!(nba.zoom, 16);
+        assert_eq!(
+            nba_name,
+            "Atlanta Hawks — State Farm Arena vs. Boston Celtics — TD Garden"
+        );
+    }
+
+    /// Purpose: Put the 2026 Highmark Stadium on the Bills pane.
+    /// Rationale: The new Orchard Park building is the Bills home, and four-pane pick 0 includes it.
+    /// Assumptions: Buffalo is the fourth NFL row, so it lands on pane 4 of the first combination.
+    /// Constraints: The expected center is the Wikipedia coordinate rounded to five decimal places.
+    /// Reference: plans/20261211_230452_league-stadium-pools.md
+    #[test]
+    fn nfl_four_panes_centers_the_new_highmark_stadium() {
+        let mut v = default_view();
+        v.count = PaneCount::Four;
+        let (next, name) = randomize(&v, "NFL", 0);
+        assert_eq!(
+            name,
+            "Arizona Cardinals — State Farm Stadium vs. Atlanta Falcons — Mercedes-Benz Stadium vs. Baltimore Ravens — M&T Bank Stadium vs. Buffalo Bills — Highmark Stadium"
+        );
+        assert_eq!(next.zoom, 16);
+        assert!(near(next.panes[3].center.lat, 42.77306));
+        assert!(near(next.panes[3].center.lon, -78.79222));
+    }
+
+    /// Purpose: Give both tenants of a shared building the same map center.
+    /// Rationale: MetLife and SoFi each host two franchises, and a draw can show that building twice.
+    /// Assumptions: The Giants and Jets are adjacent NFL rows, as are the Chargers and Rams.
+    /// Constraints: The centers are compared after the same five-decimal rounding used in the file.
+    /// Reference: plans/20261211_230452_league-stadium-pools.md
+    #[test]
+    fn shared_nfl_stadiums_use_one_center() {
+        let v = default_view();
+        let mut giants_jets = None;
+        let mut chargers_rams = None;
+        for pick in 0..binom(32, 2) {
+            let (next, name) = randomize(&v, "NFL", pick);
+            if name == "New York Giants — MetLife Stadium vs. New York Jets — MetLife Stadium" {
+                giants_jets = Some(next);
+            } else if name
+                == "Los Angeles Chargers — SoFi Stadium vs. Los Angeles Rams — SoFi Stadium"
+            {
+                chargers_rams = Some(next);
+            }
+        }
+        let giants_jets = giants_jets.expect("Giants and Jets combination");
+        assert_eq!(giants_jets.panes[0].center, giants_jets.panes[1].center);
+        assert!(near(giants_jets.panes[0].center.lat, 40.81361));
+        assert!(near(giants_jets.panes[0].center.lon, -74.07444));
+        let chargers_rams = chargers_rams.expect("Chargers and Rams combination");
+        assert_eq!(chargers_rams.panes[0].center, chargers_rams.panes[1].center);
+        assert!(near(chargers_rams.panes[0].center.lat, 33.95300));
+        assert!(near(chargers_rams.panes[0].center.lon, -118.33900));
+    }
+
+    /// Purpose: Skip an NFL row whose latitude is already on pane 1.
+    /// Rationale: A second click should leave the building the reader is already viewing.
+    /// Assumptions: The Cardinals latitude is the first NFL row, so pick 0 advances to the next pair.
+    /// Constraints: The skip matches latitude at five decimal places, the same rule as the Big Ten pool.
+    /// Reference: plans/20261211_230452_league-stadium-pools.md
+    #[test]
+    fn nfl_skips_stadium_already_on_pane_one() {
+        let mut v = default_view();
+        v.panes[0].center.lat = 33.52800;
+        let (next, name) = randomize(&v, "NFL", 0);
+        assert_eq!(
+            name,
+            "Atlanta Falcons — Mercedes-Benz Stadium vs. Baltimore Ravens — M&T Bank Stadium"
+        );
+        assert!(near(next.panes[0].center.lat, 33.75556));
+        assert!(near(next.panes[1].center.lat, 39.27806));
     }
 
     #[test]
