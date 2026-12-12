@@ -95,8 +95,7 @@ function layout() {
     tools.className = "tools";
     tools.innerHTML =
       '<button type="button" data-tool="line">Line</button>' +
-      '<button type="button" data-tool="circle">Circle</button>' +
-      '<button type="button" data-tool="clear">Clear</button>';
+      '<button type="button" data-tool="circle">Circle</button>';
     wrap.appendChild(tools);
     root.appendChild(wrap);
     const center = view.panes[i].center;
@@ -106,18 +105,7 @@ function layout() {
       maxZoom: 19,
     }).addTo(map);
     L.control.scale().addTo(map);
-    const provider = new GeoSearch.OpenStreetMapProvider();
-    const search = new GeoSearch.GeoSearchControl({
-      provider,
-      style: "bar",
-      searchLabel: "Search for a location",
-    });
-    map.addControl(search);
-    map.on("geosearch/showlocation", (e) => {
-      const lat = e.location.y ?? e.location.lat;
-      const lon = e.location.x ?? e.location.lng;
-      map.setView([lat, lon], map.getZoom());
-    });
+    addSearch(wrap, map);
     const loc = document.createElement("button");
     loc.type = "button";
     loc.textContent = "Location";
@@ -149,6 +137,81 @@ function layout() {
   setTimeout(() => maps.forEach((m) => m.invalidateSize()), 0);
 }
 
+function addSearch(wrap, map) {
+  const box = document.createElement("div");
+  box.className = "search";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.placeholder = "Search for a location";
+  input.setAttribute("aria-label", "Search for a location");
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.className = "search-clear";
+  clear.textContent = "\u00d7";
+  clear.title = "Clear search";
+  const results = document.createElement("ul");
+  results.className = "search-results";
+  box.append(input, clear, results);
+  wrap.appendChild(box);
+  L.DomEvent.disableClickPropagation(box);
+  L.DomEvent.disableScrollPropagation(box);
+
+  clear.addEventListener("click", (event) => {
+    event.preventDefault();
+    input.value = "";
+    results.replaceChildren();
+    input.focus();
+  });
+
+  async function runSearch() {
+    const query = input.value.trim();
+    results.replaceChildren();
+    if (query.length < 2) return;
+    const url =
+      "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=" +
+      encodeURIComponent(query);
+    let hits;
+    try {
+      const response = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error(String(response.status));
+      hits = await response.json();
+    } catch {
+      toast("Search failed");
+      return;
+    }
+    if (!hits.length) {
+      toast("No results");
+      return;
+    }
+    for (const hit of hits) {
+      const item = document.createElement("li");
+      item.textContent = hit.display_name;
+      item.addEventListener("click", (event) => {
+        event.preventDefault();
+        map.setView([Number(hit.lat), Number(hit.lon)], map.getZoom());
+        input.value = hit.display_name;
+        results.replaceChildren();
+      });
+      results.appendChild(item);
+    }
+  }
+
+  input.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    runSearch().then(() => {
+      const first = results.querySelector("li");
+      if (first) first.click();
+    });
+  });
+  let pending = null;
+  input.addEventListener("input", () => {
+    clearTimeout(pending);
+    pending = setTimeout(runSearch, 350);
+  });
+}
+
 function useLocation(map) {
   if (!navigator.geolocation) {
     toast("Geolocation is not supported");
@@ -174,13 +237,6 @@ function wireDraw(index, tools) {
     btn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const tool = btn.dataset.tool;
-      if (tool === "clear") {
-        view.panes[index].annotations = { segments: [], circles: [] };
-        draw = null;
-        renderAnnotations(index);
-        syncUrl();
-        return;
-      }
       const same = draw && draw.index === index && draw.tool === tool;
       tools.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
       if (same) {
