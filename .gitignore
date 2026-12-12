@@ -4,3 +4,7 @@
 pkg/
 dist/
 .trunk/
+
+!docs/pkg/
+!docs/pkg/**
+!docs/**/*.wasm

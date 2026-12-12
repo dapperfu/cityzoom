@@ -2,7 +2,7 @@
 
 ## TODOs
 
-- [ ] Exempt docs/pkg and docs wasm files from .gitignore
+- [x] Exempt docs/pkg and docs wasm files from .gitignore
 - [ ] Add make publish and make web (web depends on publish, serves docs/ on :8080)
 - [ ] Document make publish and make web in README.md
 - [ ] Run make publish, confirm docs/ is tracked, and load the served page
