@@ -278,8 +278,29 @@ impl App {
         ui.allocate_new_ui(egui::UiBuilder::new().max_rect(bar), |ui| {
             ui.horizontal(|ui| {
                 ui.label(format!("{}", index + 1));
+                /*
+                 * Purpose: Keep the map search field white when egui uses the dark theme.
+                 * Rationale: The field sits on the light map toolbar, and the dark fill reads as a black bar.
+                 * Assumptions: Typed text, the caret, and the selection stay dark enough to read on white.
+                 */
+                let search_text = Color32::from_rgb(34, 34, 34);
                 let edit = ui
-                    .add(egui::TextEdit::singleline(&mut self.search[index]).desired_width(160.0));
+                    .scope(|ui| {
+                        let edge = Stroke::new(1.0_f32, Color32::from_rgb(204, 204, 204));
+                        ui.visuals_mut().widgets.inactive.bg_stroke = edge;
+                        ui.visuals_mut().widgets.hovered.bg_stroke = edge;
+                        ui.visuals_mut().text_cursor.stroke.color = search_text;
+                        ui.visuals_mut().selection.bg_fill = Color32::from_rgb(144, 209, 255);
+                        ui.visuals_mut().selection.stroke =
+                            Stroke::new(1.0_f32, Color32::from_rgb(0, 83, 125));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.search[index])
+                                .desired_width(160.0)
+                                .background_color(Color32::WHITE)
+                                .text_color(search_text),
+                        )
+                    })
+                    .inner;
                 if ui.button("Search").clicked()
                     || (edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
                 {
