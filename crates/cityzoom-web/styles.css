@@ -37,6 +37,17 @@ button {
   font-family: inherit;
 }
 
+#random-pool {
+  background: black;
+  color: white;
+  border: 2px solid white;
+  border-radius: 4px;
+  padding: 4px 10px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+}
+
 .pane-toggle button.active {
   background: #222;
 }
