@@ -5,7 +5,7 @@
 - [x] Exempt docs/pkg and docs wasm files from .gitignore
 - [x] Add make publish and make web (web depends on publish, serves docs/ on :8080)
 - [x] Document make publish and make web in README.md
-- [ ] Run make publish, confirm docs/ is tracked, and load the served page
+- [x] Run make publish, confirm docs/ is tracked, and load the served page
 
 `make run-web` in [Makefile](Makefile) builds `crates/cityzoom-web/pkg` and serves that crate on port 8080. The page loads the module from a relative path:
 
