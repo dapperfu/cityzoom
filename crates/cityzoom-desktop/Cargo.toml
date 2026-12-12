@@ -1,0 +1,18 @@
+[package]
+name = "cityzoom-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "City Zoom desktop app"
+
+[[bin]]
+name = "cityzoom"
+path = "src/main.rs"
+
+[dependencies]
+cityzoom-core = { path = "../cityzoom-core" }
+eframe = { workspace = true }
+image = { workspace = true }
+ureq = { workspace = true }
+serde_json = { workspace = true }
