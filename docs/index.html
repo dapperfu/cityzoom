@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>City Zoom</title>
+    <meta
+      name="description"
+      content="Compare two or four locations with synchronized zoom levels."
+    />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header id="header">
+      <h1>City Zoom</h1>
+      <p class="tagline">Compare locations with synchronized zoom levels.</p>
+      <button type="button" id="randomize" title="Randomize location">Randomize</button>
+      <div class="pane-toggle" role="group" aria-label="Pane count">
+        <button type="button" id="panes2">2</button>
+        <button type="button" id="panes4">4</button>
+      </div>
+      <button type="button" id="copy">Copy URL</button>
+    </header>
+    <main id="maps"></main>
+    <footer>
+      <a href="https://cityzoom.link"><b>City Zoom</b></a>
+      is an
+      <a href="https://github.com/citizenlabsgr/cityzoom"><b>open source</b></a>
+      project by
+      <a href="https://citizenlabs.org/"><b>Citizen Labs</b></a>.
+    </footer>
+    <div id="toast" role="status"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
