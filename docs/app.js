@@ -75,7 +75,33 @@ function renderAnnotations(index) {
   }
 }
 
+let syncGesture = null;
+
+function syncDragEnabled() {
+  const box = document.getElementById("sync-drag");
+  return Boolean(box && box.checked);
+}
+
+function panOthersBySamePixels(index, centers) {
+  const map = maps[index];
+  const zoom = map.getZoom();
+  const start = map.project(centers[index], zoom);
+  const now = map.project(map.getCenter(), zoom);
+  const dx = now.x - start.x;
+  const dy = now.y - start.y;
+  if (dx === 0 && dy === 0) return;
+  applying = true;
+  for (let j = 0; j < maps.length; j++) {
+    if (j === index) continue;
+    const origin = maps[j].project(centers[j], zoom);
+    const next = maps[j].unproject(origin.add(L.point(dx, dy)), zoom);
+    maps[j].setView(next, zoom, { animate: false });
+  }
+  applying = false;
+}
+
 function layout() {
+  syncGesture = null;
   const root = document.getElementById("maps");
   const wide = window.innerWidth >= window.innerHeight;
   root.className = paneCount() === 4 ? "n4" : wide ? "n2 wide" : "n2 tall";
@@ -128,8 +154,27 @@ function layout() {
       readMapsIntoView();
       syncUrl();
     });
+    map.on("dragstart", () => {
+      if (!syncDragEnabled()) return;
+      syncGesture = {
+        index: i,
+        centers: maps.map((m) => m.getCenter()),
+      };
+    });
+    map.on("move", () => {
+      if (!syncGesture || syncGesture.index !== i || applying) return;
+      if (!syncDragEnabled()) {
+        syncGesture = null;
+        return;
+      }
+      panOthersBySamePixels(i, syncGesture.centers);
+    });
     map.on("moveend", () => {
       if (applying) return;
+      if (syncGesture && syncGesture.index === i) {
+        panOthersBySamePixels(i, syncGesture.centers);
+        syncGesture = null;
+      }
       readMapsIntoView();
       syncUrl();
     });
