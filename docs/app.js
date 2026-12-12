@@ -1,4 +1,9 @@
-import init, { parse_share, build_share, randomize_view } from "./pkg/cityzoom_web.js";
+import init, {
+  parse_share,
+  build_share,
+  randomize_view,
+  random_pool_names,
+} from "./pkg/cityzoom_web.js";
 
 const CLOSE_PX = 15;
 const MIN_RADIUS = 20;
@@ -427,9 +432,24 @@ document.getElementById("panes4").addEventListener("click", () => {
   layout();
   syncUrl();
 });
+function fillRandomPools() {
+  const select = document.getElementById("random-pool");
+  const names = JSON.parse(random_pool_names());
+  for (const name of names) {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = name;
+    select.appendChild(option);
+  }
+}
+
+function selectedPool() {
+  return document.getElementById("random-pool").value || "Michigan";
+}
+
 document.getElementById("randomize").addEventListener("click", () => {
   const pick = Math.floor(Math.random() * 1000);
-  const next = JSON.parse(randomize_view(JSON.stringify(view), pick));
+  const next = JSON.parse(randomize_view(JSON.stringify(view), selectedPool(), pick));
   view = next.view;
   toast(next.name);
   layout();
@@ -455,4 +475,5 @@ window.addEventListener("resize", () => {
 });
 
 await init();
+fillRandomPools();
 applyParsed(JSON.parse(parse_share(window.location.href)));

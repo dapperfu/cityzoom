@@ -41,24 +41,59 @@ export function parse_share(input) {
 }
 
 /**
- * Pick example comparisons and return `{view, name}` JSON.
+ * Purpose: Tell the page which randomize pools exist.
+ * Rationale: The dropdown labels should come from the same JSON the core crate uses.
+ * Assumptions: examples.json lists Michigan first, and that order is the dropdown order.
+ * Constraints: The return value is a JSON array of pool name strings.
+ * Reference: plans/20261211_224638_randomize-pool-dropdown.md
+ * @returns {string}
+ */
+export function random_pool_names() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.random_pool_names();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
+ * Purpose: Pick a comparison from the named pool and return the next view.
+ * Rationale: The browser dropdown passes the pool, and the page still receives view and name JSON.
+ * Assumptions: view_json is the View the page serializes. Invalid JSON uses the default view.
+ * Constraints: pick is widened to u64. An unknown pool name uses Michigan inside randomize.
+ * Reference: plans/20261211_224638_randomize-pool-dropdown.md
  * @param {string} view_json
+ * @param {string} pool
  * @param {number} pick
  * @returns {string}
  */
-export function randomize_view(view_json, pick) {
-    let deferred3_0;
-    let deferred3_1;
+export function randomize_view(view_json, pool, pick) {
+    let deferred4_0;
+    let deferred4_1;
     try {
-        const val2 = +pick;
-        const ptr0 = passStringToWasm0(view_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.randomize_view(ptr0, len0, val2);
-        deferred3_0 = ret[0];
-        deferred3_1 = ret[1];
+        const val3 = +pick;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(view_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(pool, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.randomize_view(ptr0, len0, ptr1, len1, val3);
+        deferred4_0 = ret[0];
+        deferred4_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);
     } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
 }
 function __wbg_get_imports() {
