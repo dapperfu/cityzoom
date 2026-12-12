@@ -322,10 +322,7 @@ fn round4(v: f64) -> f32 {
 
 fn split_query_hash(input: &str) -> (String, String) {
     let trimmed = input.trim();
-    let rest = trimmed
-        .split_once("://")
-        .map(|(_, r)| r)
-        .unwrap_or(trimmed);
+    let rest = trimmed.split_once("://").map(|(_, r)| r).unwrap_or(trimmed);
     let after_path = rest.find(['?', '#']).map(|i| &rest[i..]).unwrap_or("");
     let (q, h) = if let Some(stripped) = after_path.strip_prefix('?') {
         match stripped.split_once('#') {
@@ -347,7 +344,7 @@ fn split_query_hash(input: &str) -> (String, String) {
 
 fn apply_query(view: &mut View, query: &str) {
     let mut n = None;
-    let mut zoom = None;
+    let mut zoom: Option<u8> = None;
     let mut coords = [None; 8];
     for pair in query.split('&') {
         let Some((k, v)) = pair.split_once('=') else {
@@ -368,7 +365,7 @@ fn apply_query(view: &mut View, query: &str) {
         }
     }
     if let Some(z) = zoom {
-        view.zoom = z.clamp(0, 19);
+        view.zoom = z.min(19);
     }
     view.count = PaneCount::from_n(n);
     for i in 0..4 {
@@ -687,8 +684,12 @@ fn decode_legacy_csv(hash: &str) -> Option<[Annotations; 4]> {
             "2" => 1,
             _ => continue,
         };
-        let parts: Vec<f64> = v.split(',').map(|s| s.parse()).collect::<Result<_, _>>().ok()?;
-        if parts.len() < 4 || parts.len() % 2 != 0 {
+        let parts: Vec<f64> = v
+            .split(',')
+            .map(|s| s.parse())
+            .collect::<Result<_, _>>()
+            .ok()?;
+        if parts.len() < 4 || !parts.len().is_multiple_of(2) {
             continue;
         }
         let seg = parts
@@ -718,8 +719,10 @@ fn f32s_to_bytes(vals: &[f32]) -> Vec<u8> {
 
 fn bytes_to_f32s(bytes: &[u8]) -> Vec<f32> {
     bytes
-        .chunks_exact(4)
-        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| f32::from_le_bytes(*c))
         .collect()
 }
 
@@ -754,7 +757,7 @@ fn base64url_encode(bytes: &[u8]) -> String {
 
 fn base64url_decode(input: &str) -> Option<Vec<u8>> {
     let mut s = input.replace('-', "+").replace('_', "/");
-    while s.len() % 4 != 0 {
+    while !s.len().is_multiple_of(4) {
         s.push('=');
     }
     let mut out = Vec::new();
@@ -818,7 +821,10 @@ mod tests {
             LatLon { lat: 3.0, lon: 4.0 },
         ]);
         v.panes[3].annotations.circles.push(Circle {
-            center: LatLon { lat: 5.25, lon: 6.5 },
+            center: LatLon {
+                lat: 5.25,
+                lon: 6.5,
+            },
             radius_m: 40.0,
         });
         let url = share_url(&v);
@@ -835,7 +841,8 @@ mod tests {
 
     #[test]
     fn omitted_n_is_two() {
-        let parsed = parse_share("?zoom=18&lat1=42.96445&lon1=-85.66956&lat2=42.96903&lon2=-85.67162");
+        let parsed =
+            parse_share("?zoom=18&lat1=42.96445&lon1=-85.66956&lat2=42.96903&lon2=-85.67162");
         assert_eq!(parsed.view.count, PaneCount::Two);
         assert_eq!(parsed.view.zoom, 18);
         assert!((parsed.view.panes[1].center.lat - 42.96903).abs() < 1e-5);
@@ -893,10 +900,7 @@ mod tests {
 
     #[test]
     fn distance_is_positive() {
-        let d = distance_m(
-            LatLon { lat: 0.0, lon: 0.0 },
-            LatLon { lat: 0.0, lon: 1.0 },
-        );
+        let d = distance_m(LatLon { lat: 0.0, lon: 0.0 }, LatLon { lat: 0.0, lon: 1.0 });
         assert!(d > 100_000.0 && d < 120_000.0);
     }
 }
