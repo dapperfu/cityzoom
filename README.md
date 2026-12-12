@@ -8,7 +8,7 @@ It was these two quotes:
 
 > "Imitation is the sincerest form of flattery that mediocrity can pay to greatness."
 
-> "Imitation is the sincerest form of flattery that mediocrity can pay to greatness."
+> "Good artists copy, great artists steal."
 
 ```
 make build
