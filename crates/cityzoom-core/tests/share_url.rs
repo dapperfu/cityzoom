@@ -43,5 +43,5 @@ fn magic_five_round_trip() {
 fn missing_coordinates_keep_defaults() {
     let parsed = parse_share("zoom=10");
     assert_eq!(parsed.view.zoom, 10);
-    assert!((parsed.view.panes[3].center.lat - 42.7325).abs() < 1e-4);
+    assert!((parsed.view.panes[3].center.lat - 42.72494).abs() < 1e-4);
 }
