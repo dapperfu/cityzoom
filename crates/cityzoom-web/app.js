@@ -447,8 +447,19 @@ function selectedPool() {
   return document.getElementById("random-pool").value || "Michigan";
 }
 
+// Purpose: Draw a pick that can reach every league combination.
+// Rationale: Four-pane NFL has 35960 combinations, and a pick below 1000 only reaches the alphabetically earliest teams.
+// Assumptions: randomize_view accepts a u32, and crypto.getRandomValues is available in the browser.
+// Constraints: The value stays inside the u32 range the wasm export accepts.
+// Reference: plans/20261211_230452_league-stadium-pools.md
+function randomPick() {
+  const values = new Uint32Array(1);
+  crypto.getRandomValues(values);
+  return values[0];
+}
+
 document.getElementById("randomize").addEventListener("click", () => {
-  const pick = Math.floor(Math.random() * 1000);
+  const pick = randomPick();
   const next = JSON.parse(randomize_view(JSON.stringify(view), selectedPool(), pick));
   view = next.view;
   toast(next.name);
