@@ -6,7 +6,9 @@ Compare two or four places at the same zoom. The desktop app is egui. The browse
 make build
 make run
 make run-web
+make publish
+make web
 make test
 ```
 
-`make run-web` serves `http://localhost:8080/`. Copied links use `https://cityzoom.link/`. OpenStreetMap raster tiles and Nominatim search are the same services the previous page used. `previous/` is the earlier JavaScript app and is not part of the build.
+`make run-web` serves `http://localhost:8080/` from the web crate. `make publish` builds the wasm page into `docs/`. `make web` builds that page and serves `http://localhost:8080/` from `docs/`. Copied links use `https://cityzoom.link/`. OpenStreetMap raster tiles and Nominatim search are the same services the previous page used. `previous/` is the earlier JavaScript app and is not part of the build.
