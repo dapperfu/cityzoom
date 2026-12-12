@@ -9,8 +9,9 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
 use cityzoom_core::{
-    distance_m, latlon_from_world, randomize, share_url, tile_index, tile_url, world_px,
-    Annotations, Circle, LatLon, PaneCount, View, CLOSE_POINT_PX, MIN_CIRCLE_RADIUS_M, TILE_SIZE,
+    distance_m, latlon_from_world, random_pool_names, randomize, share_url, tile_index, tile_url,
+    world_px, Annotations, Circle, LatLon, PaneCount, View, CLOSE_POINT_PX, MIN_CIRCLE_RADIUS_M,
+    TILE_SIZE,
 };
 use eframe::egui::{
     self, Color32, ColorImage, Context, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions,
@@ -68,6 +69,8 @@ struct App {
     hit_rx: Receiver<Result<Hit, String>>,
     dragging: Option<(usize, Pos2)>,
     sync_drag: bool,
+    pool: String,
+    pools: Vec<String>,
 }
 
 impl App {
@@ -88,6 +91,8 @@ impl App {
             hit_rx,
             dragging: None,
             sync_drag: false,
+            pool: "Michigan".to_string(),
+            pools: random_pool_names(),
         }
     }
 
@@ -140,14 +145,30 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.heading("City Zoom");
                 ui.label("Compare locations with synchronized zoom levels.");
+                /*
+                 * Purpose: Choose which randomize pool the next click uses.
+                 * Rationale: The desktop header should offer the same pools as the web dropdown.
+                 * Assumptions: The pool list starts with Michigan, and that is the stored default.
+                 * Constraints: Changing the combo does not move the map. Randomize reads the selected name.
+                 * Reference: plans/20261211_224638_randomize-pool-dropdown.md
+                 */
                 if ui.button("Randomize").clicked() {
-                    let (next, name) = randomize(&self.view, "Michigan", rand_u64());
+                    let (next, name) = randomize(&self.view, &self.pool, rand_u64());
                     self.view.zoom = next.zoom;
                     for i in 0..4 {
                         self.view.panes[i].center = next.panes[i].center;
                     }
                     self.status = name;
                 }
+                egui::ComboBox::from_id_salt("random-pool")
+                    .selected_text(&self.pool)
+                    .show_ui(ui, |ui| {
+                        for name in &self.pools {
+                            ui.selectable_value(&mut self.pool, name.clone(), name);
+                        }
+                    })
+                    .response
+                    .on_hover_text("What is randomized");
                 let two = self.view.count == PaneCount::Two;
                 if ui.selectable_label(two, "2").clicked() {
                     self.view.count = PaneCount::Two;

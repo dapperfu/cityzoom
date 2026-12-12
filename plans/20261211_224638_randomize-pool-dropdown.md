@@ -5,7 +5,7 @@
 - [x] Restructure examples.json into Michigan pairs and Big Ten stadiums, and select by pool name in randomize
 - [x] Pass the pool name through the WASM randomize export and expose pool names
 - [x] Add the pool dropdown beside Randomize on the web page and pass the selection
-- [ ] Add the same pool combo box beside Randomize in the desktop header
+- [x] Add the same pool combo box beside Randomize in the desktop header
 - [ ] Test both pools, publish docs, and check Michigan and Big Ten in the browser
 
 Before any product edit, save this plan as `plans/<local timestamp>_randomize-pool-dropdown.md` and commit that file alone.
