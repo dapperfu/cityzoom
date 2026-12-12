@@ -41,6 +41,21 @@ button {
   background: #222;
 }
 
+.sync-drag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sync-drag input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #0088ff;
+}
+
 #maps {
   height: calc(100vh - 78px);
   display: grid;
