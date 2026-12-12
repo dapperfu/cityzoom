@@ -107,16 +107,20 @@ pub enum ShareError {
     Json(#[from] serde_json::Error),
 }
 
-/// Default comparison: Grand Rapids, Detroit, Chicago Loop, and Lansing at zoom 13.
+/// Default comparison at zoom 16, centered on each school's mechanical or engineering building.
+///
+/// Pane order is West Lafayette (Purdue Mechanical Engineering Building), Ann Arbor
+/// (G.G. Brown Laboratory), Urbana-Champaign (Sidney Lu Mechanical Engineering Building),
+/// and East Lansing (Michigan State Engineering Building).
 pub fn default_view() -> View {
     View {
-        zoom: 13,
+        zoom: 16,
         count: PaneCount::Two,
         panes: [
-            pane(42.9634, -85.6681),
-            pane(42.3314, -83.0458),
-            pane(41.8781, -87.6298),
-            pane(42.7325, -84.5555),
+            pane(40.42827, -86.91288),
+            pane(42.29318, -83.71373),
+            pane(40.11101, -88.22473),
+            pane(42.72494, -84.48134),
         ],
     }
 }
@@ -807,8 +811,8 @@ mod tests {
     fn default_is_two_panes() {
         let v = default_view();
         assert_eq!(v.count, PaneCount::Two);
-        assert_eq!(v.zoom, 13);
-        assert!((v.panes[0].center.lat - 42.9634).abs() < 1e-6);
+        assert_eq!(v.zoom, 16);
+        assert!((v.panes[0].center.lat - 40.42827).abs() < 1e-6);
     }
 
     #[test]
