@@ -167,14 +167,9 @@ function addSearch(wrap, map) {
     const query = input.value.trim();
     results.replaceChildren();
     if (query.length < 2) return;
-    const url =
-      "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=" +
-      encodeURIComponent(query);
     let hits;
     try {
-      const response = await fetch(url, { headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error(String(response.status));
-      hits = await response.json();
+      hits = await searchPlaces(query);
     } catch {
       toast("Search failed");
       return;
@@ -185,11 +180,11 @@ function addSearch(wrap, map) {
     }
     for (const hit of hits) {
       const item = document.createElement("li");
-      item.textContent = hit.display_name;
+      item.textContent = hit.label;
       item.addEventListener("click", (event) => {
         event.preventDefault();
-        map.setView([Number(hit.lat), Number(hit.lon)], map.getZoom());
-        input.value = hit.display_name;
+        map.setView([hit.lat, hit.lon], map.getZoom());
+        input.value = hit.label;
         results.replaceChildren();
       });
       results.appendChild(item);
@@ -209,6 +204,38 @@ function addSearch(wrap, map) {
   input.addEventListener("input", () => {
     clearTimeout(pending);
     pending = setTimeout(runSearch, 350);
+  });
+}
+
+async function searchPlaces(query) {
+  const encoded = encodeURIComponent(query);
+  const nominatim = await fetch(
+    "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=" + encoded,
+    { headers: { Accept: "application/json" } }
+  );
+  if (nominatim.ok) {
+    const body = await nominatim.json();
+    if (Array.isArray(body) && body.length) {
+      return body.map((hit) => ({
+        label: hit.display_name,
+        lat: Number(hit.lat),
+        lon: Number(hit.lon),
+      }));
+    }
+  }
+  const photon = await fetch("https://photon.komoot.io/api/?limit=5&q=" + encoded);
+  if (!photon.ok) throw new Error(String(photon.status));
+  const data = await photon.json();
+  return (data.features || []).map((feature) => {
+    const props = feature.properties || {};
+    const label = [props.name, props.street, props.city, props.state, props.country]
+      .filter(Boolean)
+      .join(", ");
+    return {
+      label,
+      lon: feature.geometry.coordinates[0],
+      lat: feature.geometry.coordinates[1],
+    };
   });
 }
 
