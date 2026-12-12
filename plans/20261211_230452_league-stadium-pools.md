@@ -5,7 +5,7 @@
 - [x] Add alphabetical NFL, MLB, and NBA place pools to examples.json, one franchise per row, labeled Team — Stadium, zoom 16, December 2026 homes
 - [x] Assert pool order, full membership, pick 0, the new Highmark center, and identical centers for MetLife and SoFi
 - [x] Draw a full u32 pick in the web Randomize handler so four-pane league draws cover the combination space
-- [ ] Run make test, make publish, and check NFL, MLB, NBA, and Michigan in the browser
+- [x] Run make test, make publish, and check NFL, MLB, NBA, and Michigan in the browser
 
 Before any product edit, save this plan as `plans/<local timestamp>_league-stadium-pools.md` and commit that file alone.
 
