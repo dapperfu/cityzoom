@@ -1,0 +1,386 @@
+import init, { parse_share, build_share, randomize_view } from "./pkg/cityzoom_web.js";
+
+const CLOSE_PX = 15;
+const MIN_RADIUS = 20;
+const LINE = { color: "#0088ff", weight: 4 };
+const HALO = { color: "white", weight: 8 };
+const FILL = { fillColor: "#0088ff", fillOpacity: 0.2 };
+
+const maps = [];
+const layers = [];
+let view = null;
+let applying = false;
+let draw = null;
+let copyTimer = null;
+
+function toast(message) {
+  const el = document.getElementById("toast");
+  el.textContent = message;
+  el.classList.add("visible");
+  setTimeout(() => el.classList.remove("visible"), 3000);
+}
+
+function paneCount() {
+  return view.count === "Four" ? 4 : 2;
+}
+
+function syncUrl() {
+  const url = build_share(JSON.stringify(view));
+  const hash = url.includes("#") ? url.slice(url.indexOf("#")) : "";
+  const q = url.slice(url.indexOf("?"));
+  const local = window.location.pathname + q.split("#")[0] + hash;
+  history.replaceState(null, "", local);
+}
+
+function readMapsIntoView() {
+  const zoom = maps[0].getZoom();
+  view.zoom = zoom;
+  for (let i = 0; i < paneCount(); i++) {
+    const c = maps[i].getCenter();
+    view.panes[i].center = { lat: Number(c.lat.toFixed(5)), lon: Number(c.lng.toFixed(5)) };
+  }
+}
+
+function pushAnnotations(index) {
+  const group = layers[index];
+  view.panes[index].annotations = { segments: group.segments, circles: group.circles };
+  syncUrl();
+}
+
+function renderAnnotations(index) {
+  const map = maps[index];
+  const group = layers[index];
+  group.drawn.forEach((layer) => map.removeLayer(layer));
+  group.drawn = [];
+  const notes = view.panes[index].annotations || { segments: [], circles: [] };
+  group.segments = notes.segments || [];
+  group.circles = notes.circles || [];
+  for (const seg of group.segments) {
+    const latlngs = seg.map((p) => [p.lat, p.lon]);
+    const closed =
+      seg.length >= 4 &&
+      seg[0].lat === seg[seg.length - 1].lat &&
+      seg[0].lon === seg[seg.length - 1].lon;
+    if (closed) {
+      group.drawn.push(L.polygon(latlngs, { ...HALO, ...FILL }).addTo(map));
+      group.drawn.push(L.polygon(latlngs, { ...LINE, ...FILL }).addTo(map));
+    }
+    group.drawn.push(L.polyline(latlngs, HALO).addTo(map));
+    group.drawn.push(L.polyline(latlngs, LINE).addTo(map));
+  }
+  for (const circle of group.circles) {
+    const center = [circle.center.lat, circle.center.lon];
+    group.drawn.push(L.circle(center, { radius: circle.radius_m, ...HALO, ...FILL }).addTo(map));
+    group.drawn.push(L.circle(center, { radius: circle.radius_m, ...LINE, ...FILL }).addTo(map));
+  }
+}
+
+function layout() {
+  const root = document.getElementById("maps");
+  const wide = window.innerWidth >= window.innerHeight;
+  root.className = paneCount() === 4 ? "n4" : wide ? "n2 wide" : "n2 tall";
+  document.getElementById("panes2").classList.toggle("active", paneCount() === 2);
+  document.getElementById("panes4").classList.toggle("active", paneCount() === 4);
+  root.innerHTML = "";
+  maps.length = 0;
+  layers.length = 0;
+  for (let i = 0; i < paneCount(); i++) {
+    const wrap = document.createElement("div");
+    wrap.className = "map-wrap";
+    const div = document.createElement("div");
+    div.className = "map";
+    div.id = "map" + i;
+    wrap.appendChild(div);
+    const tools = document.createElement("div");
+    tools.className = "tools";
+    tools.innerHTML =
+      '<button type="button" data-tool="line">Line</button>' +
+      '<button type="button" data-tool="circle">Circle</button>';
+    wrap.appendChild(tools);
+    root.appendChild(wrap);
+    const center = view.panes[i].center;
+    const map = L.map(div, { zoomControl: true }).setView([center.lat, center.lon], view.zoom);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19,
+    }).addTo(map);
+    L.control.scale().addTo(map);
+    addSearch(wrap, map);
+    const loc = document.createElement("button");
+    loc.type = "button";
+    loc.textContent = "Location";
+    loc.className = "leaflet-control";
+    loc.style.marginTop = "4px";
+    loc.addEventListener("click", () => useLocation(map));
+    map.getContainer().appendChild(loc);
+    maps.push(map);
+    layers.push({ segments: [], circles: [], drawn: [], preview: [] });
+    renderAnnotations(i);
+    wireDraw(i, tools);
+    map.on("zoomend", () => {
+      if (applying) return;
+      const z = map.getZoom();
+      applying = true;
+      maps.forEach((other) => {
+        if (other.getZoom() !== z) other.setZoom(z);
+      });
+      applying = false;
+      readMapsIntoView();
+      syncUrl();
+    });
+    map.on("moveend", () => {
+      if (applying) return;
+      readMapsIntoView();
+      syncUrl();
+    });
+  }
+  setTimeout(() => maps.forEach((m) => m.invalidateSize()), 0);
+}
+
+function addSearch(wrap, map) {
+  const box = document.createElement("div");
+  box.className = "search";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.placeholder = "Search for a location";
+  input.setAttribute("aria-label", "Search for a location");
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.className = "search-clear";
+  clear.textContent = "\u00d7";
+  clear.title = "Clear search";
+  const results = document.createElement("ul");
+  results.className = "search-results";
+  box.append(input, clear, results);
+  wrap.appendChild(box);
+  L.DomEvent.disableClickPropagation(box);
+  L.DomEvent.disableScrollPropagation(box);
+
+  clear.addEventListener("click", (event) => {
+    event.preventDefault();
+    input.value = "";
+    results.replaceChildren();
+    input.focus();
+  });
+
+  async function runSearch() {
+    const query = input.value.trim();
+    results.replaceChildren();
+    if (query.length < 2) return;
+    const url =
+      "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=" +
+      encodeURIComponent(query);
+    let hits;
+    try {
+      const response = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error(String(response.status));
+      hits = await response.json();
+    } catch {
+      toast("Search failed");
+      return;
+    }
+    if (!hits.length) {
+      toast("No results");
+      return;
+    }
+    for (const hit of hits) {
+      const item = document.createElement("li");
+      item.textContent = hit.display_name;
+      item.addEventListener("click", (event) => {
+        event.preventDefault();
+        map.setView([Number(hit.lat), Number(hit.lon)], map.getZoom());
+        input.value = hit.display_name;
+        results.replaceChildren();
+      });
+      results.appendChild(item);
+    }
+  }
+
+  input.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    runSearch().then(() => {
+      const first = results.querySelector("li");
+      if (first) first.click();
+    });
+  });
+  let pending = null;
+  input.addEventListener("input", () => {
+    clearTimeout(pending);
+    pending = setTimeout(runSearch, 350);
+  });
+}
+
+function useLocation(map) {
+  if (!navigator.geolocation) {
+    toast("Geolocation is not supported");
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      map.setView([pos.coords.latitude, pos.coords.longitude], map.getZoom());
+    },
+    () => toast("Could not get location")
+  );
+}
+
+function clearPreview(index) {
+  const map = maps[index];
+  const group = layers[index];
+  group.preview.forEach((layer) => map.removeLayer(layer));
+  group.preview = [];
+}
+
+function wireDraw(index, tools) {
+  tools.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const tool = btn.dataset.tool;
+      const same = draw && draw.index === index && draw.tool === tool;
+      tools.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+      if (same) {
+        if (tool === "line") finishLine(index);
+        draw = null;
+        return;
+      }
+      draw = { index, tool, points: [], center: null };
+      btn.classList.add("active");
+    });
+  });
+  const map = maps[index];
+  map.on("click", (e) => onClick(index, e));
+  map.on("mousemove", (e) => onMove(index, e));
+  map.on("dblclick", (e) => {
+    if (!draw || draw.index !== index || draw.tool !== "line") return;
+    L.DomEvent.stop(e);
+    finishLine(index);
+  });
+}
+
+function onClick(index, e) {
+  if (!draw || draw.index !== index) return;
+  L.DomEvent.preventDefault(e);
+  const map = maps[index];
+  if (draw.tool === "circle") {
+    if (!draw.center) {
+      draw.center = e.latlng;
+      return;
+    }
+    const radius = Math.max(MIN_RADIUS, draw.center.distanceTo(e.latlng));
+    layers[index].circles.push({
+      center: { lat: draw.center.lat, lon: draw.center.lng },
+      radius_m: radius,
+    });
+    clearPreview(index);
+    draw = null;
+    view.panes[index].annotations.circles = layers[index].circles;
+    view.panes[index].annotations.segments = layers[index].segments;
+    renderAnnotations(index);
+    syncUrl();
+    return;
+  }
+  if (draw.points.length >= 2) {
+    const first = map.latLngToContainerPoint(draw.points[0]);
+    const here = map.latLngToContainerPoint(e.latlng);
+    const dx = here.x - first.x;
+    const dy = here.y - first.y;
+    if (dx * dx + dy * dy <= CLOSE_PX * CLOSE_PX) {
+      draw.points.push(draw.points[0]);
+      finishLine(index);
+      return;
+    }
+  }
+  draw.points.push(e.latlng);
+}
+
+function onMove(index, e) {
+  if (!draw || draw.index !== index) return;
+  const map = maps[index];
+  clearPreview(index);
+  if (draw.tool === "circle" && draw.center) {
+    const radius = draw.center.distanceTo(e.latlng);
+    layers[index].preview.push(
+      L.circle(draw.center, { radius, ...LINE, dashArray: "5,5" }).addTo(map)
+    );
+    return;
+  }
+  if (draw.points.length >= 1) {
+    const pts = draw.points.concat([e.latlng]);
+    layers[index].preview.push(L.polyline(pts, { ...HALO, dashArray: "5,5" }).addTo(map));
+    layers[index].preview.push(L.polyline(pts, { ...LINE, dashArray: "5,5" }).addTo(map));
+  }
+}
+
+function finishLine(index) {
+  if (!draw || draw.points.length < 2) {
+    draw = null;
+    clearPreview(index);
+    return;
+  }
+  layers[index].segments.push(
+    draw.points.map((p) => ({ lat: p.lat, lon: p.lng }))
+  );
+  clearPreview(index);
+  draw = null;
+  view.panes[index].annotations.segments = layers[index].segments;
+  view.panes[index].annotations.circles = layers[index].circles;
+  renderAnnotations(index);
+  syncUrl();
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !draw) return;
+  if (draw.tool === "circle") {
+    clearPreview(draw.index);
+    draw = null;
+    return;
+  }
+  finishLine(draw.index);
+});
+
+function applyParsed(parsed) {
+  view = parsed.view;
+  if (parsed.annotations_invalid) toast("Invalid map annotations.");
+  layout();
+}
+
+document.getElementById("panes2").addEventListener("click", () => {
+  view.count = "Two";
+  layout();
+  syncUrl();
+});
+document.getElementById("panes4").addEventListener("click", () => {
+  view.count = "Four";
+  layout();
+  syncUrl();
+});
+document.getElementById("randomize").addEventListener("click", () => {
+  const pick = Math.floor(Math.random() * 1000);
+  const next = JSON.parse(randomize_view(JSON.stringify(view), pick));
+  view = next.view;
+  toast(next.name);
+  layout();
+  syncUrl();
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  const url = build_share(JSON.stringify(view));
+  try {
+    await navigator.clipboard.writeText(url);
+    const btn = document.getElementById("copy");
+    btn.textContent = "Copied!";
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      btn.textContent = "Copy URL";
+    }, 10000);
+  } catch {
+    toast(url);
+  }
+});
+
+window.addEventListener("resize", () => {
+  if (view) layout();
+});
+
+await init();
+applyParsed(JSON.parse(parse_share(window.location.href)));
