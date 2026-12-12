@@ -67,6 +67,7 @@ struct App {
     hit_tx: Sender<Result<Hit, String>>,
     hit_rx: Receiver<Result<Hit, String>>,
     dragging: Option<(usize, Pos2)>,
+    sync_drag: bool,
 }
 
 impl App {
@@ -86,6 +87,7 @@ impl App {
             hit_tx,
             hit_rx,
             dragging: None,
+            sync_drag: false,
         }
     }
 
@@ -153,6 +155,8 @@ impl eframe::App for App {
                 if ui.selectable_label(!two, "4").clicked() {
                     self.view.count = PaneCount::Four;
                 }
+                ui.checkbox(&mut self.sync_drag, "Sync drag")
+                    .on_hover_text("Dragging one map pans the others by the same amount.");
                 if ui.button("Copy URL").clicked() {
                     let url = share_url(&self.view);
                     ui.ctx().copy_text(url);
@@ -258,10 +262,21 @@ impl App {
             if let Some((pane, _)) = self.dragging {
                 if pane == index {
                     let delta = response.drag_delta();
-                    let (cx, cy) = world_px(center, zoom);
-                    let moved =
-                        latlon_from_world(cx - f64::from(delta.x), cy - f64::from(delta.y), zoom);
-                    self.view.panes[index].center = moved;
+                    let first = if self.sync_drag { 0 } else { index };
+                    let last = if self.sync_drag {
+                        self.visible()
+                    } else {
+                        index + 1
+                    };
+                    for pane_index in first..last {
+                        let pane_center = self.view.panes[pane_index].center;
+                        let (cx, cy) = world_px(pane_center, zoom);
+                        self.view.panes[pane_index].center = latlon_from_world(
+                            cx - f64::from(delta.x),
+                            cy - f64::from(delta.y),
+                            zoom,
+                        );
+                    }
                 }
             }
         }
