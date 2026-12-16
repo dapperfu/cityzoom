@@ -147,6 +147,13 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.heading("City Zoom");
                 ui.label("Compare locations with synchronized zoom levels.");
+                if ui.button("+").on_hover_text("Zoom in").clicked() {
+                    self.set_zoom(self.view.zoom.saturating_add(1));
+                }
+                ui.add_space(12.0);
+                if ui.button("−").on_hover_text("Zoom out").clicked() {
+                    self.set_zoom(self.view.zoom.saturating_sub(1));
+                }
                 /*
                  * Purpose: Choose which randomize pool the next click uses.
                  * Rationale: The desktop header should offer the same pools as the web dropdown.
