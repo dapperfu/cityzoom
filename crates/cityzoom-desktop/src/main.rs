@@ -14,8 +14,8 @@ use cityzoom_core::{
     TILE_SIZE,
 };
 use eframe::egui::{
-    self, Color32, ColorImage, Context, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions,
-    Vec2,
+    self, Color32, ColorImage, Context, Pos2, Rect, Sense, Stroke, StrokeKind, TextureHandle,
+    TextureOptions, Vec2,
 };
 
 const USER_AGENT: &str = "CityZoom/0.1 (https://cityzoom.link; desktop)";
@@ -69,6 +69,7 @@ struct App {
     hit_rx: Receiver<Result<Hit, String>>,
     dragging: Option<(usize, Pos2)>,
     sync_drag: bool,
+    split: f32,
     pool: String,
     pools: Vec<String>,
 }
@@ -91,6 +92,7 @@ impl App {
             hit_rx,
             dragging: None,
             sync_drag: false,
+            split: 0.5,
             pool: "Michigan".to_string(),
             pools: random_pool_names(),
         }
@@ -197,21 +199,22 @@ impl eframe::App for App {
         egui::CentralPanel::default().show(ctx, |ui| {
             let rect = ui.max_rect();
             let n = self.visible();
-            let cols = if n == 4 || rect.width() >= rect.height() {
-                2
+            if n == 2 {
+                self.paint_wipe(ui, ctx, rect);
             } else {
-                1
-            };
-            let rows = n / cols;
-            let size = Vec2::new(rect.width() / cols as f32, rect.height() / rows as f32);
-            for i in 0..n {
-                let col = i % cols;
-                let row = i / cols;
-                let pane_rect = Rect::from_min_size(
-                    rect.min + Vec2::new(col as f32 * size.x, row as f32 * size.y),
-                    size,
-                );
-                self.paint_pane(ui, ctx, i, pane_rect.shrink(6.0));
+                let cols = 2;
+                let rows = n / cols;
+                let size = Vec2::new(rect.width() / cols as f32, rect.height() / rows as f32);
+                for i in 0..n {
+                    let col = i % cols;
+                    let row = i / cols;
+                    let pane_rect = Rect::from_min_size(
+                        rect.min + Vec2::new(col as f32 * size.x, row as f32 * size.y),
+                        size,
+                    )
+                    .shrink(6.0);
+                    self.paint_pane(ui, ctx, i, pane_rect, pane_rect);
+                }
             }
         });
 
@@ -246,22 +249,86 @@ impl App {
         self.view.panes[pane].annotations.segments.push(points);
     }
 
-    fn paint_pane(&mut self, ui: &mut egui::Ui, ctx: &Context, index: usize, rect: Rect) {
+    /// Purpose: Show both two-up maps in one wide frame and reveal them with a vertical bar.
+    /// Rationale: A before/after wipe keeps each map full-frame, and the bar only changes which side is visible.
+    /// Assumptions: Pane 1 is left of the bar and pane 2 is right. The split starts at one half and is not part of the share URL.
+    /// Constraints: Hit testing uses the visible slice. Tile drawing and clicks use the full frame.
+    /// Reference: plans/20261215_200128_two-up-wipe.md
+    fn paint_wipe(&mut self, ui: &mut egui::Ui, ctx: &Context, full: Rect) {
+        let shown = self.split.clamp(0.0, 1.0);
+        let x = full.left() + full.width() * shown;
+        let left = Rect::from_min_max(full.min, Pos2::new(x, full.bottom()));
+        let right = Rect::from_min_max(Pos2::new(x, full.top()), full.max);
+        self.paint_pane(ui, ctx, 1, full, right);
+        self.paint_pane(ui, ctx, 0, full, left);
+
+        let bar_w = 16.0_f32.min(full.width().max(0.0));
+        let max_left = full.right() - bar_w;
+        let bar_left = (x - bar_w * 0.5).clamp(full.left(), max_left);
+        let bar = Rect::from_min_size(
+            Pos2::new(bar_left, full.top()),
+            Vec2::new(bar_w, full.height()),
+        );
+        let response = ui
+            .interact(bar, ui.id().with("wipe-bar"), Sense::click_and_drag())
+            .on_hover_and_drag_cursor(egui::CursorIcon::ResizeHorizontal);
+        if response.drag_started() || response.dragged() {
+            if let Some(pos) = response.interact_pointer_pos() {
+                let width = full.width().max(1.0);
+                self.split = ((pos.x - full.left()) / width).clamp(0.0, 1.0);
+            }
+        }
+        if response.double_clicked() {
+            self.split = 0.5;
+        }
+        let painter = ui.painter();
+        painter.vline(
+            x.clamp(full.left(), full.right()),
+            full.y_range(),
+            Stroke::new(2.0, Color32::WHITE),
+        );
+        let grip_x = if full.width() <= 16.0 {
+            full.center().x
+        } else {
+            x.clamp(full.left() + 8.0, full.right() - 8.0)
+        };
+        let grip =
+            Rect::from_center_size(Pos2::new(grip_x, full.center().y), Vec2::new(16.0, 36.0));
+        painter.rect_filled(grip, 4.0, Color32::WHITE);
+        painter.rect_stroke(
+            grip,
+            4.0,
+            Stroke::new(2.0, Color32::BLACK),
+            StrokeKind::Inside,
+        );
+    }
+
+    fn paint_pane(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &Context,
+        index: usize,
+        view_rect: Rect,
+        hit_rect: Rect,
+    ) {
         let zoom = self.view.zoom;
         let center = self.view.panes[index].center;
-        let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, Color32::BLACK);
-        self.draw_tiles(&painter, ctx, rect, center, zoom);
+        let painter = ui.painter().with_clip_rect(hit_rect);
+        painter.rect_filled(view_rect, 0.0, Color32::BLACK);
+        self.draw_tiles(&painter, ctx, view_rect, center, zoom);
 
         let notes = self.view.panes[index].annotations.clone();
-        draw_annotations(&painter, rect, center, zoom, &notes);
+        draw_annotations(&painter, view_rect, center, zoom, &notes);
         if let Some(draw) = &self.draw {
             if draw.pane == index {
-                draw_in_progress(&painter, rect, center, zoom, draw);
+                draw_in_progress(&painter, view_rect, center, zoom, draw);
             }
         }
 
-        let response = ui.interact(rect, ui.id().with(index), Sense::click_and_drag());
+        if hit_rect.width() <= 1.0 || hit_rect.height() <= 1.0 {
+            return;
+        }
+        let response = ui.interact(hit_rect, ui.id().with(index), Sense::click_and_drag());
         if response.hovered() {
             let scroll = ui.input(|i| i.raw_scroll_delta.y);
             if scroll.abs() > 0.0 {
@@ -276,7 +343,7 @@ impl App {
         if response.drag_started() && self.draw.is_none() {
             self.dragging = Some((
                 index,
-                response.interact_pointer_pos().unwrap_or(rect.center()),
+                response.interact_pointer_pos().unwrap_or(hit_rect.center()),
             ));
         }
         if response.dragged() && self.draw.is_none() {
@@ -306,12 +373,17 @@ impl App {
         }
         if response.clicked() {
             if let Some(pos) = response.interact_pointer_pos() {
-                self.on_click(index, rect, pos, response.double_clicked());
+                self.on_click(index, view_rect, pos, response.double_clicked());
             }
         }
 
-        let bar = Rect::from_min_size(rect.min, Vec2::new(rect.width(), 28.0));
-        ui.allocate_new_ui(egui::UiBuilder::new().max_rect(bar), |ui| {
+        if hit_rect.width() < 48.0 {
+            return;
+        }
+        let chrome = Rect::from_min_size(hit_rect.min, Vec2::new(hit_rect.width(), 28.0));
+        let search_w = (hit_rect.width() - 320.0).clamp(40.0, 160.0);
+        ui.allocate_new_ui(egui::UiBuilder::new().max_rect(chrome), |ui| {
+            ui.shrink_clip_rect(hit_rect);
             ui.horizontal(|ui| {
                 ui.label(format!("{}", index + 1));
                 /*
@@ -331,7 +403,7 @@ impl App {
                             Stroke::new(1.0_f32, Color32::from_rgb(0, 83, 125));
                         ui.add(
                             egui::TextEdit::singleline(&mut self.search[index])
-                                .desired_width(160.0)
+                                .desired_width(search_w)
                                 .background_color(Color32::WHITE)
                                 .text_color(search_text),
                         )
