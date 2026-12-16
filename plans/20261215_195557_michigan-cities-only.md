@@ -3,7 +3,7 @@
 ## TODOs
 
 - [x] Replace the Michigan pairs with the ten-city places pool and update the core comments and tests that still expect the old pairs.
-- [ ] Run make test and make publish, then confirm Michigan Randomize centers these cities in the browser.
+- [x] Run make test and make publish, then confirm Michigan Randomize centers these cities in the browser.
 
 The Michigan entry in [crates/cityzoom-core/examples.json](crates/cityzoom-core/examples.json) is a `pairs` pool. Several endpoints are outside Michigan (Disneyland, Disney World, Cedar Point, Chicago Loop, SoFi Stadium, Dodger Stadium). Replace that pool with a `places` pool, the same shape as Big Ten, NFL, MLB, and NBA, so Randomize centers each open pane on one Michigan city.
 
