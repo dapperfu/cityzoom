@@ -176,7 +176,11 @@ fn pool_name(pool: &RandomPool) -> &str {
     }
 }
 
-/// Built-in example comparisons. These are the Michigan pairs.
+/// Purpose: Return the Michigan pair list when that pool is stored as pairs.
+/// Rationale: Michigan is a places pool of city halls, so this list is empty.
+/// Assumptions: examples.json names the city pool Michigan and stores it as places.
+/// Constraints: City centers are read by randomize, not by this function.
+/// Reference: plans/20261215_195557_michigan-cities-only.md
 pub fn examples() -> Vec<Example> {
     pools()
         .into_iter()
@@ -193,10 +197,11 @@ pub fn random_pool_names() -> Vec<String> {
 }
 
 /// Purpose: Apply one named randomize pool to the open panes.
-/// Rationale: Michigan keeps the existing place pairs, and Big Ten samples distinct football stadiums for however many panes are visible.
+/// Rationale: Michigan samples distinct city halls, and the other pools sample distinct stadiums, for however many panes are visible.
 /// Assumptions: Pool names come from examples.json. An unknown name uses the Michigan pool.
-/// Constraints: Only zoom and pane centers change. Annotations stay on the cloned view. A place pool uses a lexicographic combination of `pick`, skipping a school whose latitude matches pane 1 at five decimal places when enough schools remain.
+/// Constraints: Only zoom and pane centers change. Annotations stay on the cloned view. A place pool uses a lexicographic combination of `pick`, skipping a place whose latitude matches pane 1 at five decimal places when enough places remain.
 /// Reference: plans/20261211_224638_randomize-pool-dropdown.md
+/// Reference: plans/20261215_195557_michigan-cities-only.md
 pub fn randomize(view: &View, pool: &str, pick: u64) -> (View, String) {
     let all = pools();
     let selected = all
@@ -1013,12 +1018,55 @@ mod tests {
         assert!((back.lon - ll.lon).abs() < 1e-6);
     }
 
+    /// Purpose: Open Michigan on Detroit and Grand Rapids instead of the old out-of-state pairs.
+    /// Rationale: Pick 0 on the default view is the first lexicographic pair, and those panes are the two largest city halls.
+    /// Assumptions: The default pane latitude does not match a Michigan city at five decimal places.
+    /// Constraints: Two panes stay on zoom 13 and leave the hidden panes alone.
+    /// Reference: plans/20261215_195557_michigan-cities-only.md
     #[test]
     fn randomize_skips_current() {
         let v = default_view();
         let (next, name) = randomize(&v, "Michigan", 0);
-        assert_eq!(name, "Disneyland vs. Disney World");
+        assert_eq!(name, "Detroit vs. Grand Rapids");
+        assert_eq!(next.zoom, 13);
+        assert!(near(next.panes[0].center.lat, 42.32943));
+        assert!(near(next.panes[0].center.lon, -83.04447));
+        assert!(near(next.panes[1].center.lat, 42.96927));
+        assert!(near(next.panes[1].center.lon, -85.67164));
         assert_ne!(next.panes[0].center.lat, v.panes[0].center.lat);
+        assert_eq!(next.panes[2].center, v.panes[2].center);
+        assert_eq!(next.panes[3].center, v.panes[3].center);
+    }
+
+    /// Purpose: Keep the Michigan pool to the ten city halls, in population order.
+    /// Rationale: Randomize walks lexicographic pairs, so every city appears in file order, and four panes take the first four.
+    /// Assumptions: examples.json stores Michigan as ten places and no longer as pairs.
+    /// Constraints: The membership walk uses two-pane combinations only.
+    /// Reference: plans/20261215_195557_michigan-cities-only.md
+    #[test]
+    fn michigan_pool_is_ten_cities() {
+        assert!(examples().is_empty());
+        let cities = [
+            "Detroit",
+            "Grand Rapids",
+            "Warren",
+            "Sterling Heights",
+            "Ann Arbor",
+            "Lansing",
+            "Dearborn",
+            "Muskegon",
+            "Holland",
+            "Traverse City",
+        ];
+        assert_labels("Michigan", &cities);
+        let mut four = default_view();
+        four.count = PaneCount::Four;
+        let (next, name) = randomize(&four, "Michigan", 0);
+        assert_eq!(
+            name,
+            "Detroit vs. Grand Rapids vs. Warren vs. Sterling Heights"
+        );
+        assert_eq!(next.zoom, 13);
     }
 
     #[test]
