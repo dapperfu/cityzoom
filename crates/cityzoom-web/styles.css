@@ -86,6 +86,7 @@ button {
   display: block;
   position: relative;
   padding: 0;
+  overflow: hidden;
 }
 
 #maps.n2 .map-wrap {
