@@ -137,13 +137,6 @@ function layout() {
     }).addTo(map);
     L.control.scale().addTo(map);
     addSearch(wrap, map);
-    const loc = document.createElement("button");
-    loc.type = "button";
-    loc.textContent = "Location";
-    loc.className = "leaflet-control";
-    loc.style.marginTop = "4px";
-    loc.addEventListener("click", () => useLocation(map));
-    map.getContainer().appendChild(loc);
     maps.push(map);
     layers.push({ segments: [], circles: [], drawn: [], preview: [] });
     renderAnnotations(i);
@@ -205,6 +198,30 @@ function addSearch(wrap, map) {
   wrap.appendChild(box);
   L.DomEvent.disableClickPropagation(box);
   L.DomEvent.disableScrollPropagation(box);
+  /*
+   * Purpose: Jump this map to the browser location from the address row.
+   * Rationale: A crosshair the same height as the address bar replaces the Location label.
+   * Assumptions: The wrap is the positioned map frame, and useLocation still pans this map.
+   * Constraints: The control stays a 30px icon and does not change the geolocation call.
+   * Reference: plans/20261215_195646_zoom-and-locate-icons.md
+   */
+  const locate = document.createElement("button");
+  locate.type = "button";
+  locate.className = "locate";
+  locate.title = "Use my location";
+  locate.setAttribute("aria-label", "Use my location");
+  locate.innerHTML =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/>' +
+    '<path d="M12 2v4M12 18v4M2 12h4M18 12h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+    "</svg>";
+  locate.addEventListener("click", (event) => {
+    event.preventDefault();
+    useLocation(map);
+  });
+  wrap.appendChild(locate);
+  L.DomEvent.disableClickPropagation(locate);
+  L.DomEvent.disableScrollPropagation(locate);
 
   clear.addEventListener("click", (event) => {
     event.preventDefault();
