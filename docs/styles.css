@@ -162,7 +162,9 @@ button {
 
 #maps.n2 .pane-chrome .tools {
   order: 3;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 
 #maps.n2 .wipe-bar {
@@ -222,7 +224,7 @@ button {
 #maps.n4 .map-wrap {
   height: 100%;
   display: grid;
-  grid-template-columns: 80px minmax(0, 1fr) 30px max-content 2px;
+  grid-template-columns: 80px minmax(0, 1fr) 30px minmax(0, max-content) 2px;
   grid-template-rows: 10px 30px minmax(0, 1fr);
   column-gap: 8px;
 }
@@ -257,6 +259,9 @@ button {
 #maps.n4 .tools {
   grid-column: 4;
   grid-row: 2;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   align-self: center;
 }
 
