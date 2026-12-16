@@ -75,12 +75,119 @@ button {
   box-sizing: border-box;
 }
 
-#maps.n2.wide {
-  grid-template-columns: 1fr 1fr;
+/*
+ * Purpose: Stack both 2-up maps in one wide frame and reveal them with a vertical bar.
+ * Rationale: A before/after wipe keeps each map full-frame, and the bar only changes which side is visible.
+ * Assumptions: Pane 1 is the clipped top layer. Pane 2 is the full-size layer underneath.
+ * Constraints: Four panes keep the grid. The bar stays grabbable, and chrome sits in the visible strip.
+ * Reference: plans/20261215_200128_two-up-wipe.md
+ */
+#maps.n2 {
+  display: block;
+  position: relative;
+  padding: 0;
 }
 
-#maps.n2.tall {
-  grid-template-rows: 1fr 1fr;
+#maps.n2 .map-wrap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border: 0;
+}
+
+#maps.n2 .map-wrap.under {
+  right: 0;
+  z-index: 1;
+}
+
+#maps.n2 .wipe-clip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  overflow: hidden;
+}
+
+#maps.n2 .map-wrap.front {
+  height: 100%;
+}
+
+#maps.n2 .pane-chrome {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 0;
+  z-index: 4;
+  overflow: visible;
+  pointer-events: none;
+}
+
+#maps.n2 .pane-chrome > * {
+  pointer-events: auto;
+}
+
+#maps.n2 .pane-chrome.right .search {
+  left: 10px;
+  right: 241px;
+}
+
+#maps.n2 .pane-chrome.right .locate {
+  right: 203px;
+}
+
+#maps.n2 .pane-chrome.right .tools {
+  right: 88px;
+}
+
+#maps.n2 .wipe-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 16px;
+  margin-left: -8px;
+  z-index: 6;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+#maps.n2 .wipe-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px;
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 0 1px black;
+}
+
+#maps.n2 .wipe-bar::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+  border: 2px solid black;
+  border-radius: 6px;
+  background: white;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+#maps.n2 .wipe-bar:focus {
+  outline: none;
+}
+
+#maps.n2 .wipe-bar:focus-visible::after {
+  outline: 2px solid #0088ff;
+  outline-offset: 2px;
 }
 
 #maps.n4 {
