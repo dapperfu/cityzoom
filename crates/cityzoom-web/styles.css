@@ -109,6 +109,10 @@ button {
   background: transparent;
 }
 
+.leaflet-touch .leaflet-control-zoom {
+  border: none;
+}
+
 .leaflet-control-zoom a,
 .leaflet-touch .leaflet-control-zoom a,
 .leaflet-touch .leaflet-control-zoom a:first-child,
@@ -125,7 +129,7 @@ button {
   position: absolute;
   top: 10px;
   left: 88px;
-  right: 120px;
+  right: 163px;
   z-index: 500;
   display: flex;
   flex-direction: row;
@@ -186,6 +190,31 @@ button {
 
 .search-results li:hover {
   background: #f2f2f2;
+}
+
+.locate {
+  position: absolute;
+  top: 10px;
+  right: 125px;
+  z-index: 500;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  color: #333;
+  border: none;
+  border-radius: 4px;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+  line-height: 0;
+}
+
+.locate svg {
+  display: block;
 }
 
 .tools {
