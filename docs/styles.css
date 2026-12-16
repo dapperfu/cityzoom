@@ -75,17 +75,189 @@ button {
   box-sizing: border-box;
 }
 
-#maps.n2.wide {
-  grid-template-columns: 1fr 1fr;
+/*
+ * Purpose: Stack both 2-up maps in one wide frame and reveal them with a vertical bar.
+ * Rationale: A before/after wipe keeps each map full-frame, and the bar only changes which side is visible.
+ * Assumptions: Pane 1 is the clipped top layer. Pane 2 is the full-size layer underneath.
+ * Constraints: Four panes keep the grid. The bar stays grabbable, and chrome sits in the visible strip.
+ * Reference: plans/20261215_200128_two-up-wipe.md
+ */
+#maps.n2 {
+  display: block;
+  position: relative;
+  padding: 0;
 }
 
-#maps.n2.tall {
-  grid-template-rows: 1fr 1fr;
+#maps.n2 .map-wrap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border: 0;
+}
+
+#maps.n2 .map-wrap.under {
+  right: 0;
+  z-index: 1;
+}
+
+#maps.n2 .wipe-clip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  overflow: hidden;
+}
+
+#maps.n2 .map-wrap.front {
+  height: 100%;
+}
+
+#maps.n2 .pane-chrome {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  height: 30px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  overflow: visible;
+  pointer-events: none;
+}
+
+#maps.n2 .pane-chrome > * {
+  pointer-events: auto;
+}
+
+#maps.n2 .pane-chrome.left {
+  padding-left: 88px;
+}
+
+#maps.n2 .pane-chrome.right {
+  padding-right: 88px;
+}
+
+#maps.n2 .pane-chrome .search,
+#maps.n2 .pane-chrome .locate,
+#maps.n2 .pane-chrome .tools {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+}
+
+#maps.n2 .pane-chrome .search {
+  order: 1;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+#maps.n2 .pane-chrome .locate {
+  order: 2;
+  flex: 0 0 30px;
+}
+
+#maps.n2 .pane-chrome .tools {
+  order: 3;
+  flex: 0 0 auto;
+}
+
+#maps.n2 .wipe-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 16px;
+  margin-left: -8px;
+  z-index: 6;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+#maps.n2 .wipe-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px;
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 0 1px black;
+}
+
+#maps.n2 .wipe-bar::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+  border: 2px solid black;
+  border-radius: 6px;
+  background: white;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+#maps.n2 .wipe-bar:focus {
+  outline: none;
+}
+
+#maps.n2 .wipe-bar:focus-visible::after {
+  outline: 2px solid #0088ff;
+  outline-offset: 2px;
 }
 
 #maps.n4 {
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
+}
+
+#maps.n4 .map-wrap {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) 30px max-content 2px;
+  grid-template-rows: 10px 30px minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+#maps.n4 .map {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  min-width: 0;
+  min-height: 0;
+}
+
+#maps.n4 .search,
+#maps.n4 .locate,
+#maps.n4 .tools {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+}
+
+#maps.n4 .search {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+}
+
+#maps.n4 .locate {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+#maps.n4 .tools {
+  grid-column: 4;
+  grid-row: 2;
+  align-self: center;
 }
 
 .map-wrap {
@@ -100,11 +272,36 @@ button {
   background: #111;
 }
 
+.leaflet-control-zoom {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.leaflet-touch .leaflet-control-zoom {
+  border: none;
+}
+
+.leaflet-control-zoom a,
+.leaflet-touch .leaflet-control-zoom a,
+.leaflet-touch .leaflet-control-zoom a:first-child,
+.leaflet-touch .leaflet-control-zoom a:last-child {
+  width: 30px;
+  height: 30px;
+  line-height: 30px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+}
+
 .search {
   position: absolute;
   top: 10px;
-  left: 52px;
-  right: 120px;
+  left: 88px;
+  right: 163px;
   z-index: 500;
   display: flex;
   flex-direction: row;
@@ -165,6 +362,31 @@ button {
 
 .search-results li:hover {
   background: #f2f2f2;
+}
+
+.locate {
+  position: absolute;
+  top: 10px;
+  right: 125px;
+  z-index: 500;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  color: #333;
+  border: none;
+  border-radius: 4px;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+  line-height: 0;
+}
+
+.locate svg {
+  display: block;
 }
 
 .tools {
