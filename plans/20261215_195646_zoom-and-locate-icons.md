@@ -2,7 +2,7 @@
 
 ## TODOs
 
-- [ ] Make the Leaflet +/- control a 30px horizontal pair at the top of each map and shift the address bar clear of it.
+- [x] Make the Leaflet +/- control a 30px horizontal pair at the top of each map and shift the address bar clear of it.
 - [ ] Replace the Location text button with a 30px crosshair aligned to the address bar.
 - [ ] Copy app.js and styles.css to docs/ and check two-pane, four-pane, and a narrow viewport in the browser.
 
