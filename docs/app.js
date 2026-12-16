@@ -17,6 +17,7 @@ let view = null;
 let applying = false;
 let draw = null;
 let copyTimer = null;
+let wipe = 0.5;
 
 function toast(message) {
   const el = document.getElementById("toast");
@@ -105,16 +106,111 @@ function panOthersBySamePixels(index, centers) {
   applying = false;
 }
 
+/*
+ * Purpose: Reveal one full-frame map or the other with a vertical bar.
+ * Rationale: A before/after wipe keeps both maps wide, and the bar only changes the visible side.
+ * Assumptions: Pane 1 is left of the bar and pane 2 is right. A fresh load starts at half.
+ * Constraints: Dragging the bar does not rebuild the maps. The split is not written into the share URL.
+ * Reference: plans/20261215_200128_two-up-wipe.md
+ */
+function applyWipe() {
+  const root = document.getElementById("maps");
+  if (!root.classList.contains("n2")) return;
+  const clip = root.querySelector(".wipe-clip");
+  const bar = root.querySelector(".wipe-bar");
+  const front = root.querySelector(".map-wrap.front");
+  const left = root.querySelector(".pane-chrome.left");
+  const right = root.querySelector(".pane-chrome.right");
+  const width = root.clientWidth;
+  const shown = Math.min(1, Math.max(0, wipe));
+  const pct = shown * 100 + "%";
+  if (clip) clip.style.width = pct;
+  if (bar) {
+    bar.style.left = pct;
+    bar.setAttribute("aria-valuenow", String(Math.round(shown * 100)));
+  }
+  if (front) front.style.width = width + "px";
+  if (left) left.style.width = pct;
+  if (right) {
+    right.style.left = pct;
+    right.style.width = (1 - shown) * 100 + "%";
+  }
+}
+
+function bindWipe(bar) {
+  const root = document.getElementById("maps");
+  function setFromClientX(clientX) {
+    const rect = root.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const x = Math.min(Math.max(clientX - rect.left, 0), rect.width);
+    wipe = x / rect.width;
+    applyWipe();
+  }
+  bar.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    bar.focus();
+    bar.setPointerCapture(event.pointerId);
+    setFromClientX(event.clientX);
+  });
+  bar.addEventListener("pointermove", (event) => {
+    if (!bar.hasPointerCapture(event.pointerId)) return;
+    setFromClientX(event.clientX);
+  });
+  bar.addEventListener("pointerup", (event) => {
+    if (bar.hasPointerCapture(event.pointerId)) bar.releasePointerCapture(event.pointerId);
+  });
+  bar.addEventListener("pointercancel", (event) => {
+    if (bar.hasPointerCapture(event.pointerId)) bar.releasePointerCapture(event.pointerId);
+  });
+  bar.addEventListener("keydown", (event) => {
+    const step = event.shiftKey ? 0.1 : 0.02;
+    if (event.key === "ArrowLeft") wipe = Math.max(0, wipe - step);
+    else if (event.key === "ArrowRight") wipe = Math.min(1, wipe + step);
+    else if (event.key === "Home") wipe = 0;
+    else if (event.key === "End") wipe = 1;
+    else return;
+    event.preventDefault();
+    applyWipe();
+  });
+  bar.addEventListener("dblclick", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    wipe = 0.5;
+    applyWipe();
+  });
+}
+
 function layout() {
   syncGesture = null;
   const root = document.getElementById("maps");
-  const wide = window.innerWidth >= window.innerHeight;
-  root.className = paneCount() === 4 ? "n4" : wide ? "n2 wide" : "n2 tall";
-  document.getElementById("panes2").classList.toggle("active", paneCount() === 2);
-  document.getElementById("panes4").classList.toggle("active", paneCount() === 4);
+  const two = paneCount() === 2;
+  root.className = two ? "n2" : "n4";
+  document.getElementById("panes2").classList.toggle("active", two);
+  document.getElementById("panes4").classList.toggle("active", !two);
   root.innerHTML = "";
   maps.length = 0;
   layers.length = 0;
+  const clip = document.createElement("div");
+  const chromes = [null, null];
+  if (two) {
+    clip.className = "wipe-clip";
+    for (let side = 0; side < 2; side++) {
+      const chrome = document.createElement("div");
+      chrome.className = "pane-chrome " + (side === 0 ? "left" : "right");
+      chromes[side] = chrome;
+    }
+    const bar = document.createElement("div");
+    bar.className = "wipe-bar";
+    bar.tabIndex = 0;
+    bar.setAttribute("role", "separator");
+    bar.setAttribute("aria-orientation", "vertical");
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", "100");
+    bar.setAttribute("aria-label", "Reveal one map or the other");
+    root.append(clip, chromes[0], chromes[1], bar);
+    bindWipe(bar);
+  }
   for (let i = 0; i < paneCount(); i++) {
     const wrap = document.createElement("div");
     wrap.className = "map-wrap";
@@ -127,23 +223,29 @@ function layout() {
     tools.innerHTML =
       '<button type="button" data-tool="line">Line</button>' +
       '<button type="button" data-tool="circle">Circle</button>';
-    wrap.appendChild(tools);
-    root.appendChild(wrap);
+    const host = two ? chromes[i] : wrap;
+    host.appendChild(tools);
+    if (two && i === 0) {
+      wrap.classList.add("front");
+      clip.appendChild(wrap);
+      applyWipe();
+    } else if (two) {
+      wrap.classList.add("under");
+      root.insertBefore(wrap, clip);
+    } else {
+      root.appendChild(wrap);
+    }
     const center = view.panes[i].center;
-    const map = L.map(div, { zoomControl: true }).setView([center.lat, center.lon], view.zoom);
+    const zoomPos = two && i === 1 ? "topright" : "topleft";
+    const scalePos = two && i === 1 ? "bottomright" : "bottomleft";
+    const map = L.map(div, { zoomControl: false }).setView([center.lat, center.lon], view.zoom);
+    L.control.zoom({ position: zoomPos }).addTo(map);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       maxZoom: 19,
     }).addTo(map);
-    L.control.scale().addTo(map);
-    addSearch(wrap, map);
-    const loc = document.createElement("button");
-    loc.type = "button";
-    loc.textContent = "Location";
-    loc.className = "leaflet-control";
-    loc.style.marginTop = "4px";
-    loc.addEventListener("click", () => useLocation(map));
-    map.getContainer().appendChild(loc);
+    L.control.scale({ position: scalePos }).addTo(map);
+    addSearch(host, map);
     maps.push(map);
     layers.push({ segments: [], circles: [], drawn: [], preview: [] });
     renderAnnotations(i);
@@ -184,7 +286,11 @@ function layout() {
       syncUrl();
     });
   }
-  setTimeout(() => maps.forEach((m) => m.invalidateSize()), 0);
+  if (two) applyWipe();
+  setTimeout(() => {
+    maps.forEach((m) => m.invalidateSize());
+    if (two) applyWipe();
+  }, 0);
 }
 
 function addSearch(wrap, map) {
@@ -205,6 +311,30 @@ function addSearch(wrap, map) {
   wrap.appendChild(box);
   L.DomEvent.disableClickPropagation(box);
   L.DomEvent.disableScrollPropagation(box);
+  /*
+   * Purpose: Jump this map to the browser location from the address row.
+   * Rationale: A crosshair the same height as the address bar replaces the Location label.
+   * Assumptions: The wrap is the positioned map frame, and useLocation still pans this map.
+   * Constraints: The control stays a 30px icon and does not change the geolocation call.
+   * Reference: plans/20261215_195646_zoom-and-locate-icons.md
+   */
+  const locate = document.createElement("button");
+  locate.type = "button";
+  locate.className = "locate";
+  locate.title = "Use my location";
+  locate.setAttribute("aria-label", "Use my location");
+  locate.innerHTML =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/>' +
+    '<path d="M12 2v4M12 18v4M2 12h4M18 12h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+    "</svg>";
+  locate.addEventListener("click", (event) => {
+    event.preventDefault();
+    useLocation(map);
+  });
+  wrap.appendChild(locate);
+  L.DomEvent.disableClickPropagation(locate);
+  L.DomEvent.disableScrollPropagation(locate);
 
   clear.addEventListener("click", (event) => {
     event.preventDefault();
