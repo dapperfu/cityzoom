@@ -27,6 +27,20 @@ body {
   flex: 1;
 }
 
+.zoom-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.zoom-pair button {
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 26px;
+}
+
 button {
   background: black;
   color: white;
