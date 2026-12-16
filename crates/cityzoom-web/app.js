@@ -552,6 +552,14 @@ function applyParsed(parsed) {
   layout();
 }
 
+document.getElementById("zoom-in").addEventListener("click", () => {
+  if (!maps[0]) return;
+  maps[0].setZoom(maps[0].getZoom() + 1);
+});
+document.getElementById("zoom-out").addEventListener("click", () => {
+  if (!maps[0]) return;
+  maps[0].setZoom(maps[0].getZoom() - 1);
+});
 document.getElementById("panes2").addEventListener("click", () => {
   view.count = "Two";
   layout();
