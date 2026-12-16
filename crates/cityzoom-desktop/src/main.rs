@@ -285,7 +285,7 @@ impl App {
         painter.vline(
             x.clamp(full.left(), full.right()),
             full.y_range(),
-            Stroke::new(2.0, Color32::WHITE),
+            Stroke::new(2.0_f32, Color32::WHITE),
         );
         let grip_x = if full.width() <= 16.0 {
             full.center().x
@@ -298,7 +298,7 @@ impl App {
         painter.rect_stroke(
             grip,
             4.0,
-            Stroke::new(2.0, Color32::BLACK),
+            Stroke::new(2.0_f32, Color32::BLACK),
             StrokeKind::Inside,
         );
     }
